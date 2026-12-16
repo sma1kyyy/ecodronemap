@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="151" height="22" role="img" aria-label="Ultralytics YOLO26">
+  <rect width="151" height="22" rx="4" fill="#303843"/>
+  <path fill="#7441BA" d="M93 0h54q4 0 4 4v14q0 4-4 4H93Z"/>
+  <g fill="white" font-family="Arial, sans-serif" font-size="12" text-anchor="middle">
+    <text x="46.5" y="15">Ultralytics</text>
+    <text x="122.0" y="15" font-weight="bold">YOLO26</text>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="179" height="22" role="img" aria-label="Geoscan Pioneer Mini 2">
+  <rect width="179" height="22" rx="4" fill="#303843"/>
+  <path fill="#086880" d="M65 0h110q4 0 4 4v14q0 4-4 4H65Z"/>
+  <g fill="white" font-family="Arial, sans-serif" font-size="12" text-anchor="middle">
+    <text x="32.5" y="15">Geoscan</text>
+    <text x="122.0" y="15" font-weight="bold">Pioneer Mini 2</text>
+  </g>
+</svg>

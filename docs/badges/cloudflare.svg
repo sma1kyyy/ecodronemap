@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="123" height="22" role="img" aria-label="Cloudflare Web">
+  <rect width="123" height="22" rx="4" fill="#303843"/>
+  <path fill="#B8490A" d="M86 0h33q4 0 4 4v14q0 4-4 4H86Z"/>
+  <g fill="white" font-family="Arial, sans-serif" font-size="12" text-anchor="middle">
+    <text x="43.0" y="15">Cloudflare</text>
+    <text x="104.5" y="15" font-weight="bold">Web</text>
+  </g>
+</svg>

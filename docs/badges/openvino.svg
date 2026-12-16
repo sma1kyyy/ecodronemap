@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="22" role="img" aria-label="OpenVINO INT8">
+  <rect width="116" height="22" rx="4" fill="#303843"/>
+  <path fill="#006AA1" d="M72 0h40q4 0 4 4v14q0 4-4 4H72Z"/>
+  <g fill="white" font-family="Arial, sans-serif" font-size="12" text-anchor="middle">
+    <text x="36.0" y="15">OpenVINO</text>
+    <text x="94.0" y="15" font-weight="bold">INT8</text>
+  </g>
+</svg>

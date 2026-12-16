@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="95" height="22" role="img" aria-label="OpenCV 4.x">
+  <rect width="95" height="22" rx="4" fill="#303843"/>
+  <path fill="#327842" d="M58 0h33q4 0 4 4v14q0 4-4 4H58Z"/>
+  <g fill="white" font-family="Arial, sans-serif" font-size="12" text-anchor="middle">
+    <text x="29.0" y="15">OpenCV</text>
+    <text x="76.5" y="15" font-weight="bold">4.x</text>
+  </g>
+</svg>
