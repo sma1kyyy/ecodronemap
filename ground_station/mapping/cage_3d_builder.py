@@ -777,7 +777,8 @@ class Cage3DMapper:
             json.dumps(
                 {
                     "mode": "vision_explore_3d",
-                    "stage": "complete",
+                    "stage": (extra_meta or {}).get("final_stage") or "unknown",
+                    "export_complete": True,
                     "finished": True,
                     "capture_complete": True,
                     "cage_estimate": est,

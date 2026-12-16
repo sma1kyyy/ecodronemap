@@ -1,25 +1,47 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>EcoDroneMap · Разбор полёта</title>
+<title>Atlas · EcoDroneMap</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:1260px;padding:3vw;background:#f3f5ef;color:#173b33;font:16px/1.45 system-ui}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header{font-weight:700}small,p{color:#48645f}h1{font-size:clamp(23px,3vw,40px);letter-spacing:-.04em;margin:28px 0 16px}main{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}canvas{width:100%;display:block;border-radius:16px;background:#102925}#cloud{touch-action:none;cursor:grab}select,button{padding:10px 14px;min-height:44px;background:white;border:0;border-radius:10px;color:inherit;font:inherit;max-width:100%}button{cursor:pointer}#play{background:#086451;color:white;min-width:110px}input{flex:1;min-width:90px;accent-color:#086451}footer{margin-top:20px}#time{font-variant-numeric:tabular-nums}p{font-size:14px}label{cursor:pointer}#stats{margin:0 0 18px;font-size:16px}summary{cursor:pointer}article{min-width:0}@media(max-width:730px){main{grid-template-columns:1fr}#cloud{max-height:37vh}header small{display:none}footer{gap:6px;margin:10px 0}p{margin:6px 0}}
-
-#map{display:block;width:100%;cursor:crosshair;aspect-ratio:1;max-width:min(56vh,100%);margin:auto}#panel[hidden],#space[hidden]{display:none}
-#bar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}#bar button{font-size:14px}button.active{background:#086451;color:white}
-#panel p{font-size:15px}#tools{margin:8px 0;display:flex;gap:6px;flex-wrap:wrap}#tools button{font-size:14px}
-#strip{display:flex;gap:6px;margin-top:8px}#strip button{padding:3px;flex:1;min-width:0;font-size:13px}#strip canvas{border-radius:8px}
+*{box-sizing:border-box}body{margin:0 auto;padding:0 clamp(14px,4vw,62px) 32px;max-width:1510px;background:#f5f6f8;color:#172633;font:15px/1.45 system-ui,sans-serif;--accent:#08665b;--line:#dce2e6}
+[hidden]{display:none!important}header,.row,footer,#tools,#bar,#strip,#switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.row,footer{justify-content:space-between}header{padding:16px 0;border-bottom:1px solid var(--line);font-weight:650}header a{color:inherit;text-decoration:none}small,p,#time,summary{color:#536372;font-size:14px}h1{font-size:clamp(24px,2.2vw,32px);letter-spacing:-.04em;margin:0}h2{font-size:17px;margin:0}p{margin:8px 0}#intro{margin:20px 0 16px}#intro p{margin:3px 0 0}#summary{font-size:14px;font-weight:500}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:white;border-radius:9px;padding:9px 13px;min-height:40px;max-width:100%}button:hover{background:#e9f2f0;border-color:#77a6a2}button:disabled{cursor:default;opacity:.52}button.active,#export,#tools .yes{background:var(--accent);color:white;border-color:transparent}#tools .yes.active{background:#d6f4e6;color:#085847}#tools .no.active{background:#ffe9e2;color:#803620}
+main{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:18px}article{background:white;border:1px solid var(--line);border-radius:17px;min-width:0;padding:16px}
+canvas{width:100%;display:block;border-radius:11px}#map{max-width:min(55vh,100%);margin:12px auto;cursor:crosshair}#cloud{touch-action:none;margin:16px 0}
+#image{margin-top:12px;max-height:28vh;object-fit:contain;background:#102925}#strip{flex-wrap:nowrap;margin:10px 0}#strip button{flex:1;min-width:0;padding:3px;font-size:13px}#strip canvas{height:clamp(60px,9vh,102px);object-fit:cover;border-radius:6px}#bar{margin:10px 0;gap:5px}#bar button{font-size:14px;min-width:39px;padding:6px 9px}
+#tools{margin-top:10px}#tools>strong:first-child{display:none}#tools button,#tools select,#zoneTools button,#zoneBtn{font-size:14px;padding:8px 10px}#tools .yes,#tools .no{flex:1;font-weight:600}#tools .break{width:100%;height:0}#tools select{flex:1}#next{color:var(--accent);font-size:14px}
+#progress{height:5px;background:#e9eef0;border-radius:4px;overflow:hidden;margin-top:10px}#meter{background:var(--accent);height:100%;transition:width .2s}
+footer{padding:14px 0}input{accent-color:var(--accent)}#seek{flex:1;min-width:80px}#time{font-variant-numeric:tabular-nums}details{padding:12px 0;border-top:1px solid var(--line)}summary{cursor:pointer;font-weight:600}#compare4{margin:8px 0}#persist{font-size:13px}#status{font-size:14px;color:var(--accent)}#tools strong{font-size:14px}#switch{gap:10px}
+@media(max-width:820px){main{grid-template-columns:1fr;gap:12px}header{padding:10px 0}header small{display:none}#intro{margin:14px 0}#switch{width:100%;display:grid!important;grid-template-columns:1fr 1fr}#switch[hidden]{display:none!important}#summary{grid-column:1/-1}article{padding:12px}#map{max-width:min(34vh,100%)}#time{width:100%}button,select{font-size:14px}#image{max-height:24vh}#bar button{min-width:35px;padding:5px 8px}#tools button{padding:8px}#strip canvas{height:65px}#check{scroll-margin-top:10px}}
 </style>
 <header>EcoDroneMap <small>Архив · без подключения к борту</small><select id="models" aria-label="Фрагмент"></select></header>
-<h1>Проверка находок</h1><p id="stats"></p>
-<div class="row" id="switch"><button id="mode">Показать 3D</button><strong id="summary"></strong><button id="report">Журнал JSON</button><button id="export">Скачать проверенные · CSV</button></div><br>
-<main><article><div id="panel"><canvas id="map" width="1000" height="1000"></canvas><p>Белая точка — центр кадра. Затемнённая область исключена из экспорта.</p><button id="zoneBtn">Изменить границу</button>
-<span id="zoneTools" hidden><button id="undo">Назад</button> <button id="apply">Применить</button> <button id="all">Вся карта</button></span><p id="persist">Решения хранятся в этом браузере</p></div><div id="space"><canvas id="cloud" width="960" height="650"></canvas><p>Бирюзовая линия — путь камеры. Оранжевая точка — выбранный кадр. Потяните для вращения.</p>
+<div class="row" id="intro"><div><h1>Проверка находок</h1><p>Выберите точку, сравните кадры и подтвердите предмет.</p></div>
+<div id="switch"><strong id="summary" aria-live="polite"></strong><button id="report">Журнал JSON</button><button id="export">Скачать CSV</button></div></div>
+<p id="flight" hidden></p><main><article><div class="row"><h2 id="maptitle">Карта участка</h2><button id="mode">Показать 3D</button></div>
+<div id="panel"><canvas id="map" width="1000" height="1000" aria-label="Карта. Выбор точки доступен также по номеру в панели проверки"></canvas>
+<div class="row"><small>Синяя точка выбрана · серая исключена</small><button id="zoneBtn">Изменить границу</button></div>
+<span id="zoneTools" hidden><button id="undo">Назад</button> <button id="apply">Применить</button> <button id="all">Вся карта</button></span></div>
+<div id="space"><canvas id="cloud" width="960" height="650"></canvas><p>Потяните, чтобы повернуть облако. Бирюзовая линия показывает путь камеры, оранжевая точка — текущий кадр.</p>
 <div class="row"><label><input type="checkbox" id="highlight"> Точки кадра</label><button id="reset">Сбросить вид</button></div></div></article>
-<article><div id="bar"></div><canvas id="image" width="960" height="650"></canvas><div id="strip"></div><div id="compare4" hidden><label><input id="extra4" type="checkbox" checked> Повторный поиск · синие рамки</label> <button id="next4">Следующий пример</button></div><p id="info"></p><div id="tools"></div><p id="paired"></p><button id="other" hidden>Сверить с подвесом</button><label><input type="checkbox" id="review"> Показать сомнительные находки</label></article></main>
+<article id="check"><div class="row"><h2 id="heading">Кадр записи</h2><button id="next">Далее →</button></div>
+<div id="progress"><div id="meter"></div></div>
+<div id="bar"></div><div id="status" aria-live="polite"></div>
+<canvas id="image" width="960" height="650"></canvas><div id="strip"></div><label id="wide"><input type="checkbox" id="full"> Показать весь кадр</label><div id="tools"></div><p id="paired"></p><button id="other" hidden>Сверить с подвесом</button>
+</article></main>
 <footer><button id="play">Смотреть</button><input id="seek" type="range" min="0" value="0" aria-label="Кадр"><strong id="time"></strong></footer>
-<p>Карта — проекция на плоскость пола. Высокие предметы и края могут быть смещены. Масштаб неизвестен. Каждый фрагмент имеет собственную систему координат. Пропущенные положения камеры не соединены. Рамки на фото — прогнозы модели, один предмет может встречаться несколько раз.</p>
+<details><summary>Параметры записи и распознавания</summary><p id="stats"></p><p id="info"></p>
+<div id="compare4" hidden><label><input id="extra4" type="checkbox" checked> Повторный поиск · синие рамки</label> <button id="next4">Следующий пример</button></div>
+<label><input type="checkbox" id="review"> Показать кандидатов без подтверждения</label> <button id="findReview">Следующий кандидат</button>
+<p>Мозаика построена в плоскости пола. Высокие предметы могут быть смещены. Координаты CSV даны в пикселях, масштаб облака неизвестен.</p></details>
+<p id="persist">Решения хранятся в этом браузере</p>
 <script>
 const data=/*DATA*/, $=id=>document.getElementById(id), cloud=$('cloud'),g=cloud.getContext('2d'), ctx=$('image').getContext('2d');
 const floor=/*FLOOR*/,base=new Image(),map=$('map'),mc=map.getContext('2d'),decisions={};
+const flight=floor.flight;
+if(flight?.mission){
+ const label={incomplete:'Маршрут прерван',reported_complete:'По журналу маршрут завершён',unknown:'Результат маршрута неизвестен'};
+ $('flight').hidden=false;
+ $('flight').textContent=(label[flight.mission]||'Архив')+(flight.legs?' · участков '+flight.legs.join(' из '):'')+(flight.landed?' · посадка зафиксирована':'')+' · возврат не проверен';
+}
 const stateKey='eco-review-'+floor.id;
 let zone=floor.zone||[],types={},pending=null;
 const equipment=j=>['drone','equipment'].includes(types[j]);
@@ -57,7 +79,18 @@ function drawZone(){
  $('apply').disabled=!pending||pending.length<3;
  $('export').disabled=!!pending||!floor.groups.some(eligible);
  $('summary').textContent=pending?'Отметьте углы по порядку. Выбрано '+pending.length:
- 'В зоне '+floor.groups.filter(inside).length+' из '+floor.groups.length+' · в экспорт '+floor.groups.filter(eligible).length;
+ 'В CSV: '+floor.groups.filter(eligible).length;
+ const valid=floor.groups.filter(inside).length;
+ const left=floor.groups.filter((v,j)=>inside(v)&&!equipment(j)&&decisions[j]==null).length;
+ $('meter').style.width=(valid?100*(valid-left)/valid:0)+'%';
+ $('next').disabled=!left||pending!==null;
+ $('next').textContent=left?'Осталось '+left+' →':'Готово';
+ $('next').onclick=()=>{
+   for(let d=1;d<=floor.groups.length;d++){
+     const n=(selected+d)%floor.groups.length;
+     if(inside(floor.groups[n])&&!equipment(n)&&decisions[n]==null){pick(n);break}
+   }
+ };
 }
 $('zoneBtn').onclick=()=>{stop();pending=pending?null:[];paintMap()};
 $('undo').onclick=()=>{pending.pop();paintMap()};
@@ -77,10 +110,22 @@ let other=false;const pairedFrames=new Map(data.filter(q=>q.key==="main").flatMa
 base.onload=()=>{if(m)paintMap()};
 if(floor.jpg)base.src='data:image/jpeg;base64,'+floor.jpg;
 function pick(j){
- stop();other=false;selected=j;const f=floor.groups[j];i=m.frames.findIndex(q=>q.n===f.frames[0]);show()
+ stop();other=false;$('full').checked=false;selected=j;const f=floor.groups[j];i=m.frames.findIndex(q=>q.n===f.frames[0]);show()
 }
 function paintMap(){
  const active=m.name===floor.name;
+ $('mode').hidden=!active;
+ $('maptitle').textContent=active&&mapMode?'Карта участка':'Траектория в 3D';
+ $('heading').textContent='Кадр записи';
+ $('status').textContent=active?'Выберите номер для проверки':'Просмотр записи';
+ $('progress').hidden=$('next').hidden=!active;
+ $('wide').hidden=!active||selected<0||other;
+ $('image').style.maxHeight=active&&selected>=0&&!other&&!$('full').checked?'23vh':'44vh';
+ $('zoneBtn').disabled=!mapMode;
+ $('mode').disabled=pending!==null;
+ $('models').disabled=pending!==null;
+ $('report').disabled=pending!==null;
+
  $('switch').hidden=!active;$('switch').style.display=active?'flex':'none';
  $('panel').hidden=!active||!mapMode;$('space').hidden=active&&mapMode;
  $('mode').textContent=mapMode?'Показать 3D':'Показать карту';
@@ -102,10 +147,13 @@ function paintMap(){
  button('bar',String(j+1)+(!inside(v)?' ↗':equipment(j)?' ×':decisions[j]===1?' ✓':decisions[j]===0?' ×':''),()=>pick(j),selected===j)
  });
  if(selected<0){$('tools').textContent='Выберите номер, чтобы сверить находку с записью.';return}
- const v=floor.groups[selected];const title=document.createElement('strong');title.style.width='100%';
+ const v=floor.groups[selected];
+ $('heading').textContent='№ '+(selected+1)+' · '+(labels[types[selected]||v.label]||v.label);
+ $('status').textContent=(!inside(v)?'Вне участка':equipment(selected)?'Исключено':decisions[selected]===1?'Включено в CSV':decisions[selected]===0?'Отклонено':'На проверке')+' · кадров: '+v.frames.length;
+ const title=document.createElement('strong');title.style.width='100%';
  title.textContent='№ '+(selected+1)+' · '+(labels[v.label]||v.label)+'? · '+v.frames.length+' наблюд.';$('tools').append(title);
  const sorted=v.frames.slice().sort((x,y)=>x-y);
- for(const n of [sorted[0],sorted[Math.floor(sorted.length/2)],sorted.at(-1)]){
+ for(const n of new Set([sorted[0],sorted[Math.floor(sorted.length/2)],sorted.at(-1)])){
   const pos=m.frames.findIndex(q=>q.n===n),source=m.frames[pos];
   const [x,y,r,t]=v.regions[n],tile=document.createElement('canvas'),pic=new Image();
   tile.width=200;tile.height=124;
@@ -129,11 +177,14 @@ function paintMap(){
  $('tools').append(note)
  }
  button('tools','Другой кадр',()=>{stop();other=false;const ids=v.frames.slice().sort((x,y)=>x-y);i=m.frames.findIndex(q=>q.n===(ids.find(n=>n>frame.n)??ids[0]));show()});
- for(const [name,value] of [['Подтвердить',1],['Отклонить',0]])button('tools',name,()=>{decisions[j]=value;save();paintMap()},decisions[j]===value);
- $('tools').querySelectorAll('button')[1].disabled=!inside(v)||equipment(j);
+ const br=document.createElement('span');br.className='break';$('tools').append(br);
+ for(const [name,value] of [['Подтвердить',1],['Отклонить',0]])button('tools',name,()=>{stop();decisions[j]=value;save();paintMap()},decisions[j]===value);
+ const actions=$('tools').querySelectorAll('button');
+ actions[1].classList.add('yes');actions[2].classList.add('no');
+ actions[1].disabled=!inside(v)||equipment(j)||!!pending;
  button('tools','Сбросить',()=>{delete types[j];delete decisions[j];save();paintMap()})
 }
-map.onclick=e=>{const box=map.getBoundingClientRect();const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;if(pending){pending.push([x,y]);paintMap();return}let best=.06,k=-1;floor.groups.forEach((v,j)=>{const d=Math.hypot(x-v.x/floor.w,y-v.y/floor.h);if(d<best){best=d;k=j}});if(k>=0)pick(k)};
+map.onclick=e=>{const box=map.getBoundingClientRect();const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;if(pending){pending.push([x,y]);paintMap();return}let best=.06,k=-1;floor.groups.forEach((v,j)=>{const d=Math.hypot(x-v.x/floor.w,y-v.y/floor.h);if(d<best){best=d;k=j}});if(k>=0){pick(k);if(innerWidth<=820)$('check').scrollIntoView()}};
 $('mode').onclick=()=>{mapMode=!mapMode;paintMap();draw()};
 $('export').onclick=()=>{
  const rows=['id,class,x_px,y_px,frame,observations'];
@@ -145,14 +196,15 @@ const labels={can:'Банка',wrapper:'Обёртка',bottle:'Бутылка',
 data.forEach((v,k)=>$('models').add(new Option((v.key==='opt'?'Нижняя':'Подвес')+' · '+v.frames[0].t+'–'+v.frames.at(-1).t+' с',k)));
 function reset(){a=0;b=-.38;z=1;draw()}
 function load(){
- stop();other=false;selected=-1;m=data[+$('models').value];i=0;
+ stop();other=false;pending=null;selected=-1;m=data[+$('models').value];i=0;
  const coords=m.points.concat(m.frames.map(x=>x.pos));
  center=[0,1,2].map(k=>coords.map(p=>p[k]).sort((a,b)=>a-b)[Math.floor(coords.length/2)]);
  const dist=p=>Math.hypot(...center.map((c,k)=>p[k]-c));
  scale=290/Math.max(.0001,...m.frames.map(f=>dist(f.pos)),...coords.map(dist).sort((a,b)=>a-b).slice(0,Math.ceil(coords.length*.975)));
+ $('findReview').disabled=!m.frames.some(f=>f.boxes.some(b=>b[0]==='review'));
  $('seek').max=m.frames.length-1;
  $('stats').textContent=m.frames.length+' кадров · '+m.points.length+' точек после фильтрации · средняя ошибка проекции '+m.error+' пикс.';
- reset();if(m.name===floor.name&&floor.groups.length)pick(0);else show()
+ reset();if(m.name===floor.name&&floor.groups.length){const start=floor.groups.findIndex((v,j)=>inside(v)&&decisions[j]==null);pick(Math.max(0,start))}else show()
 }
 function draw(){
  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
@@ -164,7 +216,16 @@ function draw(){
  g.beginPath();g.fillStyle='#ff913b';g.arc(...xy(m.frames[i].pos),10,0,7);g.fill();g.strokeStyle='white';g.stroke()
 }
 const enhanced=f=>f.boxes.some(x=>x[0]==='extra');
-$('extra4').onchange=show;
+$('full').onchange=show;$('extra4').onchange=show;
+$('findReview').onclick=()=>{
+ stop();
+ for(let k=1;k<=m.frames.length;k++){
+  const pos=(i+k)%m.frames.length;
+  if(m.frames[pos].boxes.some(box=>box[0]==='review')){
+   other=false;selected=-1;i=pos;$('review').checked=true;show();return
+  }
+ }
+};
 $('next4').onclick=()=>{
  stop();other=false;
  for(let k=1;k<=m.frames.length;k++){
@@ -178,6 +239,15 @@ function show(){
  $('info').textContent=(other?'Подвес · ':'')+'Кадр '+f.n+' · '+f.seen.length+' точек · находок '+f.boxes.filter(x=>x[0]==='accepted'||(x[0]==='extra'&&$('extra4').checked)).length;
  const pic=new Image();pic.onload=()=>{
  if(id!==token)return;
+ const region=!$('full').checked&&selected>=0&&!other&&floor.groups[selected].regions[f.n];
+ if(region){
+  const [x,y,r,t]=region,w=pic.width,h=pic.height;
+  const sw=Math.min(w,Math.max(68,(r-x)*w*1.8,(t-y)*h*2.6)),sh=Math.min(h,sw*.56);
+  const left=Math.max(0,Math.min(w-sw,(x+r)*w/2-sw/2)),top=Math.max(0,Math.min(h-sh,(y+t)*h/2-sh/2));
+  ctx.canvas.height=540;ctx.drawImage(pic,left,top,sw,sh,0,0,960,540);
+  return;
+ }
+ ctx.canvas.height=650;
  const w=960,h=pic.height*w/pic.width,y0=(650-h)/2;
  ctx.fillStyle='#102925';ctx.fillRect(0,0,960,650);ctx.drawImage(pic,0,y0,w,h);ctx.font='bold 22px system-ui';ctx.lineWidth=3;
  for(const [kind,c,score,x,y,r,t] of f.boxes){

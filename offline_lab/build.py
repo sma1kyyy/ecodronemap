@@ -1,6 +1,7 @@
 """Build a self-contained, read-only viewer from local COLMAP and YOLO results."""
 import json,sys,base64,cv2,pycolmap as pc,numpy as np
 from pathlib import Path
+from candidates import bottle_hints
 src,dest=map(Path,sys.argv[1:3])
 dest.mkdir(exist_ok=True,parents=True)
 models=[]
@@ -31,6 +32,7 @@ for key in (sys.argv[3:] or ['opt','main']):
    jpg=base64.b64encode(cv2.imencode('.jpg',small,[1,80])[1]).decode()
    seen=[index[x.point3D_id] for x in im.points2D if x.has_point3D() and x.point3D_id in index]
    boxes=[]
+   obs[n]['review'].extend(bottle_hints(obs[n].get('scene', [])))
    for cat in ['accepted','review']:
     for b in obs[n][cat]:
      boxes.append(['extra' if cat=='accepted' and b.get('source')=='rotation' else cat,b['class'],round(100*b['conf']),*np.round(np.array(b['bbox'])/[w,h,w,h],5).tolist()])
@@ -57,12 +59,14 @@ if any(m['key']=='opt' for m in models):
   match=json.loads((src/'cross.json').read_text())
   extra['links']={int(Path(k).stem):v for k,v in match.items()}
   (dest/'cross.json').write_text(json.dumps(match,indent=2))
+record = src/'flight.json'
+extra['flight'] = json.loads(record.read_text()) if record.exists() else {}
 data=json.dumps(models,separators=(',',':'),allow_nan=False).replace('</','<\\/')
 template=Path(__file__).with_name('viewer.html').read_text()
-(dest/'Replay.html').write_text(template.replace('/*DATA*/',data).replace('/*FLOOR*/',json.dumps(extra,allow_nan=False)))
+(dest/'Replay.html').write_text(template.replace('/*DATA*/',data).replace('/*FLOOR*/',json.dumps(extra,allow_nan=False).replace('</',r'<\/')))
 for m in models:
  del m['points']
  for f in m['frames']:
   del f['img'],f['seen']
-(dest/'report.json').write_text(json.dumps(dict(scale='unknown',coverage=coverage,models=models),indent=2))
+(dest/'report.json').write_text(json.dumps(dict(scale='unknown',flight=extra['flight'],coverage=coverage,models=models),indent=2))
 print(coverage)

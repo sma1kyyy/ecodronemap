@@ -2,7 +2,7 @@
 
 # Atlas 4 · отчёт по двум видео
 
-Если у вас нет своих записей, откройте [готовый пример](https://ecodronemap.ru/atlas) и [руководство по проверке находок](../docs/ATLAS.md). Для создания нового отчёта нужны два видео и пять файлов моделей. Они не входят в репозиторий.
+Если у вас нет своих записей, откройте [готовый пример](https://ecodronemap.ru/atlas) и [руководство по проверке находок](../docs/ATLAS.md). Для создания нового отчёта нужны два видео и пять файлов моделей. Пять весов находятся в AICode. Исходные ролики остаются на компьютере оператора.
 
 ## 1. Подготовить окружение
 
@@ -12,10 +12,11 @@
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt torch pycolmap==4.2.1
-python -c "import cv2, numpy, torch, ultralytics, pycolmap"
+python -c "import cv2, numpy, torch, ultralytics"
+python -c "import pycolmap"
 ```
 
-Поместите веса в AICode по путям из [weights.sha256](weights.sha256). Каталоги OpenVINO из репозитория используются в [отдельном примере](../AICode/README.md). Для Atlas нужны именно файлы из списка.
+После клонирования проверьте веса по списку из [weights.sha256](weights.sha256). Каталоги OpenVINO из репозитория используются в [отдельном примере](../AICode/README.md). Для Atlas нужны именно файлы из списка.
 
 ```bash
 shasum -a 256 -c offline_lab/weights.sha256
@@ -70,3 +71,17 @@ python proof.py
 ```
 
 [Проверки без записей](../tests/README.md) · [Как устроена обработка](../docs/ARCHITECTURE.md)
+
+## Журнал вылета
+
+Если есть файлы run.json, explore_status.json и drone_status_postflight.json, сохраните их рядом с роликами под исходным именем каталога вылета. Статус из чужого каталога с несовпадающим last_run_id игнорируется. Проверить журнал отдельно можно без загрузки нейросети.
+
+```bash
+python offline_lab/flight_record.py recordings
+```
+
+Замените recordings на путь к исходной папке. Поле capture_complete показывает завершение записи. Значение mission может быть incomplete, reported_complete или unknown. Посадка сама по себе не доказывает возврата на старт. Без журнала обработка видео доступна, но результат маршрута неизвестен.
+
+При запуске process.py контрольные суммы моделей проверяются до начала реконструкции. На тестовом Mac PyTorch и pycolmap запускались в отдельных процессах. Совместный импорт в одном интерпретаторе приводил к аварийному завершению.
+
+[Проверки на внешних изображениях](../docs/VALIDATION.md) · [Перенос находок в GeoJSON](../docs/MAPS.md)

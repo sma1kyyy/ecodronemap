@@ -840,7 +840,7 @@ class VisionExplorer:
             self.stage = "exporting_3d"
             run_id = "explore_" + datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             out_dir = self.received_dir / run_id
-            export_info = self.mapper.export_run(out_dir, run_id=run_id, extra_meta={"execution_mode": self.execution_mode})
+            export_info = self.mapper.export_run(out_dir, run_id=run_id, extra_meta={"execution_mode": self.execution_mode, "final_stage": "complete" if st_l and st_l.get("fly_state") == "ON_LAND" else "unknown"})
             ok_sha, _, _ = verify_run_sha256(out_dir)
             with self._lock:
                 self.last_run_id = run_id

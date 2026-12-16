@@ -2317,7 +2317,7 @@ class DroneAgent:
                     sc["meta"] = extra_meta
                 (out_dir / "cage_3d.json").write_text(json.dumps(sc, ensure_ascii=False, indent=2), encoding="utf-8")
                 (out_dir / "detections.json").write_text(json.dumps({"run": rid, "items": self.trash_items}, ensure_ascii=False, indent=2), encoding="utf-8")
-                (out_dir / "run.json").write_text(json.dumps({"mode": "vision_explore_3d", "stage": "complete", "finished": True, "capture_complete": True, "frames": []}, ensure_ascii=False, indent=2), encoding="utf-8")
+                (out_dir / "run.json").write_text(json.dumps({"mode": "vision_explore_3d", "stage": (extra_meta or {}).get("final_stage") or "unknown", "meta": extra_meta or {}, "export_complete": True, "finished": True, "capture_complete": True, "frames": []}, ensure_ascii=False, indent=2), encoding="utf-8")
                 checks = {p.relative_to(out_dir).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                           for p in sorted(out_dir.rglob("*")) if p.is_file()}
                 (out_dir / "manifest_sha256.json").write_text(json.dumps({"run_id": rid, "files": checks}, ensure_ascii=False, indent=2), encoding="utf-8")

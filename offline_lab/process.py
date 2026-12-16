@@ -15,7 +15,12 @@ def run(script,*args):
  subprocess.run([sys.executable,str(base/script),*map(str,args)],check=True)
 if a.output.exists():parser.error('Choose an unused output folder')
 if not all((a.recordings/('flight_'+k+'.mp4')).is_file() for k in ['main','opt']):parser.error('Expected flight_main.mp4 and flight_opt.mp4')
+from flight_record import validate_weights, audit
+import json
+validate_weights(base.parent)
+record = audit(a.recordings)
 a.output.mkdir(parents=True)
+(a.output/'flight.json').write_text(json.dumps(record, indent=2))
 valid=[]
 for k in ['opt','main']:
  v=a.recordings/('flight_'+k+'.mp4')

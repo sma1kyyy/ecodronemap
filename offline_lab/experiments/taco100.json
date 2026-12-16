@@ -1,0 +1,55 @@
+{
+  "images": 100,
+  "annotations": "812c2e3f0d336b437f276597715de2abb08bb8a641599c45f593d233ec66457b",
+  "photos": "ab682a6e67fa0a93f7182176fcbc6a7d9372cabf83a2aa456e1bb3418a00cde1",
+  "results": {
+    "opt": {
+      "can": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 14
+      },
+      "bottle": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 37
+      }
+    },
+    "main": {
+      "can": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 14
+      },
+      "bottle": {
+        "tp": 6,
+        "fp": 23,
+        "fn": 31
+      }
+    },
+    "opt_with_hints": {
+      "can": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 14
+      },
+      "bottle": {
+        "tp": 2,
+        "fp": 3,
+        "fn": 35
+      }
+    },
+    "main_with_hints": {
+      "can": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 14
+      },
+      "bottle": {
+        "tp": 7,
+        "fp": 25,
+        "fn": 30
+      }
+    }
+  }
+}
