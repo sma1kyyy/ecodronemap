@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f1"><title>EcoDroneMap · Мобильная версия</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#172e29;font:16px/1.45 system-ui,-apple-system,sans-serif;--green:#096450;--muted:#506660;--rule:#d8e0d9;--pad:clamp(16px,5vw,36px)}
+main,header,nav{width:min(100%,700px);margin:auto}main{padding:10px var(--pad) calc(105px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(16px + env(safe-area-inset-top)) var(--pad) 14px;font-weight:720;font-size:19px;letter-spacing:-.7px}
+header span{font-size:13px;font-weight:550;letter-spacing:0;color:var(--green);display:flex;align-items:center;gap:6px}header span:before{content:'';width:7px;height:7px;border-radius:100%;background:#139577}
+a,button,select{font:inherit;color:inherit;text-decoration:none;touch-action:manipulation;cursor:pointer}button,select{border:0;background:none;padding:0;min-height:44px}
+nav{position:fixed;inset:auto 0 0;background:#fffffc;border-top:1px solid var(--rule);display:flex;padding:7px max(5px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));z-index:10}
+nav a{flex:1;display:grid;place-items:center;gap:4px;padding:5px 0;color:var(--muted);font-size:12px;font-weight:550}svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+nav a[aria-current]{color:var(--green);background:#e5f1eb;border-radius:12px}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,8.5vw,45px);line-height:1.07;letter-spacing:-.048em;font-weight:650;text-wrap:balance;margin:10px 0 14px}
+h2{font-size:21px;letter-spacing:-.035em;margin:28px 0 10px}p{color:var(--muted);margin:9px 0 16px}small,.sub{font-size:14px;color:var(--muted)}
+.hero{display:block;width:100%;height:clamp(155px,28svh,310px);object-fit:contain;mix-blend-mode:multiply;margin:15px 0 8px}
+.cta,.link{display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;font-weight:600;color:white;background:var(--green);border-radius:14px;padding:10px 16px;text-align:center}
+.link{background:#e2ebe5;color:#164b40}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 0;border-bottom:1px solid var(--rule);font-weight:550}.row small{font-weight:400;display:block;margin-top:3px}
+.row svg{flex:none;color:var(--green)}.row div{flex:1}
+.hero-note{text-align:center;font-size:13px;margin:6px 0 18px}
+select{width:100%;font-weight:550;padding:9px;background:#fff;border:1px solid var(--rule);border-radius:10px;margin-bottom:12px}
+video,#photo{width:100%;max-height:56svh;display:block;object-fit:contain;aspect-ratio:3/2;background:#142521;border-radius:14px}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}
+.controls button{min-width:50px;border-radius:11px;background:#e1ebe4;font-weight:600;color:#164b40;padding:0 12px}
+#progress{width:100%;accent-color:var(--green);min-height:34px;margin:0}
+.key{display:flex;flex-wrap:wrap;gap:8px 14px;color:#425650;font-size:13px;margin:13px 0}.key span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
+#floor{position:relative;margin:12px 0;aspect-ratio:1;background:#e2ebe5;border-radius:12px;overflow:hidden}#floor img{width:100%;height:100%;display:block}
+.pin{position:absolute;transform:translate(-50%,-50%);width:clamp(25px,6.6vw,36px);min-height:0;aspect-ratio:1;background:#124c41;border:2px solid white;color:white;border-radius:50%;font-weight:650;font-size:12px;box-shadow:0 2px 6px #0005}
+.pin[aria-pressed=true]{background:#ab451d;z-index:2;outline:2px solid #fff}
+#detail{display:flex;align-items:center;gap:14px;min-height:72px;margin:12px 0 16px}#detail img{height:64px;width:64px;object-fit:cover;border-radius:9px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.links>*{flex:1;min-width:90px}
+.error{color:#8e3617}.retry{display:block;text-decoration:underline}
+[hidden]{display:none!important}
+@media(orientation:landscape) and (max-height:550px){header{display:none}main{padding-bottom:72px}nav{padding:3px}nav a{display:flex;justify-content:center;min-height:44px}video,#photo{max-height:65svh}.hero{height:180px}}
+</style></head>
+<body><header><a href="#home">EcoDroneMap</a><span>Демо</span></header>
+<main>
+<section id="home">
+<h1>Поиск мусора с воздуха</h1>
+<p>Посмотрите запись полёта и проверьте, где дрон заметил мусор.</p>
+<img class="hero" width="1266" height="669" alt="Геоскан Пионер Мини 2" src="/assets/pioneer-mini-2.webp" fetchpriority="high">
+<p class="hero-note">Геоскан Пионер Мини 2</p>
+<a class="cta" href="#video"><svg viewBox="0 0 24 24"><path d="M7 4L20 12 7 20Z"/></svg>Смотреть полёт</a>
+<a class="row" href="/atlas"><div>Проверка находок<small>Atlas 4 · снимки и экспорт CSV</small></div>↗</a>
+<a class="row" href="#map"><div>Карта площадки<small>19 отметок · мозаика и 3D</small></div>↗</a>
+<a class="row" href="#gallery"><div>Снимки с разметкой<small>106 фотографий</small></div>→</a>
+<a class="row" href="/assets/explore/index.html"><div>Автообход<small>Препятствия и возврат · симулятор</small></div>↗</a>
+<a class="row" href="/?view=studio"><div>3D-модель дрона<small>Интерактивная станция и симулятор</small></div>↗</a>
+</section>
+<section id="video" hidden>
+<h1>Камеры</h1>
+<select id="clip" aria-label="Запись и ракурс">
+<option value="mainflight">Передняя камера · 37 с</option><option value="optflight">Нижняя камера · 37 с</option><option value="survey">Облёт площадки · 1 мин 19 с</option><option value="archive">Запись команды · 1 мин 56 с</option><option value="compare">Два ракурса · 4 с</option>
+</select>
+<video id="film" playsinline controls muted preload="none" aria-label="Запись с камеры"></video>
+<div id="failure" aria-live="polite"></div><p id="caption" class="sub"></p>
+<div class="key"><span style="--c:#119565">Мусор</span><span style="--c:#3783af">Окружение</span><span style="--c:#d99123">Проверить</span></div>
+<p class="sub">На записи показаны результаты обработки YOLO. Голубые отметки не попадают в список мусора.</p>
+<a class="link" href="#map">Посмотреть карту</a>
+</section>
+<section id="gallery" hidden>
+<h1>Снимки</h1><select hidden id="category" aria-label="Объект на снимке"><option value="">Все снимки</option></select>
+<a id="zoom" target="_blank" rel="noopener"><img id="photo" alt="Снимок с распознанными объектами"></a>
+<div class="controls"><button id="prev" aria-label="Предыдущий снимок">←</button><span id="counter" aria-live="polite"></span><button id="next" aria-label="Следующий снимок">→</button></div>
+<input aria-label="Номер фотографии" type="range" id="progress" min="1" max="106" value="1">
+<div id="photoStatus" class="sub" role="status"></div>
+<button id="retryPhoto" class="link" hidden>Повторить загрузку</button>
+<p class="sub">Коснитесь снимка, чтобы увеличить. Листайте влево и вправо.</p>
+</section>
+<section id="map" hidden>
+<h1>Карта находок</h1>
+<p class="sub">Нажмите на номер для просмотра фотографии. Координаты в метрах от центра площадки.</p>
+<div id="floor"><img id="mosaic" alt="Площадка, вид сверху"></div>
+<div id="detail" aria-live="polite"></div>
+<div class="controls"><button id="prevPin" aria-label="Предыдущая находка">←</button><span id="pinCount"></span><button id="nextPin" aria-label="Следующая находка">→</button></div>
+<a class="cta" href="/3d?run=team_full_cage_2026">Открыть в 3D</a>
+<div class="links"><a class="link" download href="/api/archive.csv?run=team_full_cage_2026">CSV ↓</a><a class="link" download href="/api/archive.geojson?run=team_full_cage_2026">GeoJSON ↓</a></div>
+</section>
+<section id="about" hidden>
+<h1>О проекте</h1>
+<p>EcoDroneMap помогает найти мусор и вернуться к каждой находке после полёта.</p>
+<h2>Две камеры</h2><p>Передняя показывает путь и окружение. Нижняя снимает землю. В полёте подвес передней камеры тоже можно наклонить вниз.</p>
+<h2>Что видит модель</h2><p>Станция ищет банки, бутылки, обёртки и бумагу. Она отдельно выделяет людей и предметы в кадре, а на виде сверху — другие квадрокоптеры и контрастную разметку. Мелкие или перекрытые предметы модель может пропустить.</p>
+<h2>От съёмки к карте</h2><p>Оператор может вести дрон вручную. В симуляторе можно опробовать автоматический обход. Демо показывает записи с испытательной площадки. Автономный поиск на открытой местности ещё предстоит проверить.</p>
+<p>Для работы с реальным дроном нужна локальная станция на компьютере. На телефоне доступны записи и результаты без подключения к борту.</p>
+<a class="cta" href="https://t.me/sma1kyyy" target="_blank" rel="noopener noreferrer">Связаться в Telegram ↗</a>
+</section></main>
+<nav aria-label="Разделы">
+<a href="#home"><svg viewBox="0 0 24 24"><path d="M3 10L12 3 21 10V21H15V14H9V21H3Z"/></svg>Главная</a>
+<a href="#video"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="3"/><path d="M15 10L22 7V17L15 14"/></svg>Камеры</a>
+<a href="#gallery"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M4 19L10 14 13 16 17 11 21 15"/></svg>Фото</a>
+<a href="#map"><svg viewBox="0 0 24 24"><path d="M3 5L9 3 15 5 21 3V19L15 21 9 19 3 21ZM9 3V19M15 5V21"/></svg>Карта</a>
+<a href="#about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11V17M12 7V7.5"/></svg>Проект</a>
+</nav>
+<script>
+const $=id=>document.getElementById(id);
+let num=1,total=106,videoKey='',resume=0,playing=false,items=[];
+const captions={mainflight:'Первый ракурс направлен вперёд. Через 11 секунд подвес поворачивается вниз.',optflight:'Камера направлена вниз. При смене ракурса сохраняется момент полёта.',survey:'Вид сверху. Светлые полосы на полу — разметка площадки.',archive:'Архив с исходными подписями команды и разметкой окружения.',compare:'Архивный монтаж двух ракурсов с исходными подписями.'};
+const film=$('film');
+function loadVideo(){
+ const key=$('clip').value;
+ const paired=key.endsWith('flight')&&videoKey.endsWith('flight');
+ resume=paired?film.currentTime:0;playing=paired&&!film.paused;
+ videoKey=key;$('caption').textContent=captions[key];$('failure').replaceChildren();
+ document.querySelector('.key').hidden=['compare','archive'].includes(key);
+ film.poster='/assets/clips/'+key+'.webp';
+ film.preload=paired?'metadata':'none';film.src='/clips/'+key+'.mp4?v=2';
+ if(playing)film.play().catch(()=>{});
+}
+film.onloadedmetadata=()=>{if(resume&&resume<film.duration)film.currentTime=resume};
+film.onerror=()=>{
+ if(!videoKey)return;
+ $('failure').innerHTML='<p class="error">Не удалось загрузить видео.</p><button class="link">Повторить</button><a class="row" href="/api/demo/feed/'+videoKey+'">Открыть поток ↗</a>';
+ $('failure').querySelector('button').onclick=()=>{loadVideo();film.play().catch(()=>{})};
+};
+$('clip').onchange=loadVideo;
+let ids=Array.from({length:106},(_,i)=>i),requested=false;
+async function categories(){
+ if(requested)return;
+ requested=true;
+ try{
+ const index=await (await fetch('/assets/gallery/index.json?v=2')).json();
+ const select=$('category');
+ for(const k of ['can','Бутылка','wrapper','paper','Дрон','Разметка','Человек']){
+ const count=index.filter(row=>row.includes(k)).length;
+ const name={can:'Банка',wrapper:'Обёртка',paper:'Бумага'}[k]||k;
+ if(count)select.add(new Option(name+' · '+count,k))
+ }
+ select.hidden=false;
+ select.onchange=()=>{
+ ids=index.flatMap((row,i)=>!select.value||row.includes(select.value)?[i]:[]);
+ total=ids.length;$('progress').max=total;showPhoto(1)
+ };
+ }catch{requested=false}
+}
+function showPhoto(n){
+ categories();
+ num=(n+total-1)%total+1;$('counter').textContent=num+' / '+total;$('progress').value=num;
+ if($('photo').complete&&$('photo').naturalWidth&&$('photo').src.endsWith('/'+ids[num-1]+'.webp?v=2'))return;
+ $('photoStatus').textContent='Загрузка…';$('retryPhoto').hidden=true;
+ $('zoom').href=$('photo').src='/assets/gallery/'+ids[num-1]+'.webp?v=2';
+}
+$('photo').onload=()=>$('photoStatus').textContent='';
+$('photo').onerror=()=>{$('photoStatus').textContent='Не удалось загрузить снимок';$('retryPhoto').hidden=false};
+$('retryPhoto').onclick=()=>showPhoto(num);
+$('prev').onclick=()=>showPhoto(num-1);$('next').onclick=()=>showPhoto(num+1);
+$('progress').onchange=e=>showPhoto(Number(e.target.value));
+let touch;
+$('photo').ontouchstart=e=>touch=e.touches.length===1?e.touches[0]:null;
+$('photo').ontouchend=e=>{if(!touch)return;let dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;if(Math.abs(dx)>Math.max(45,Math.abs(dy)))showPhoto(num-Math.sign(dx));touch=null};
+function selectItem(i){
+ const item=items[i],detail=$('detail');
+ $('pinCount').textContent=(i+1)+' из '+items.length;
+ $('prevPin').onclick=()=>selectItem((i+items.length-1)%items.length);
+ $('nextPin').onclick=()=>selectItem((i+1)%items.length);
+
+ document.querySelectorAll('.pin').forEach((el,k)=>el.setAttribute('aria-pressed',String(k===i)));
+ const img=new Image(),label=document.createElement('div');
+ img.src=item.crop_url;img.alt='Находка '+item.id;
+ const kind={metal:'Металл',paper:'Бумага',plastic:'Пластик',other:'Другое'}[item.class]||item.class;
+ label.textContent='№ '+item.id+' · '+kind+' · '+Math.round(item.confidence*100)+'%';
+ const coords=document.createElement('small');coords.textContent='X '+item.x_m.toFixed(2)+' м · Y '+item.y_m.toFixed(2)+' м';
+ label.append(document.createElement('br'),coords);detail.replaceChildren(img,label)
+}
+async function loadMap(){
+ if(items.length)return;
+ $('mosaic').src='/files/team_full_cage_2026/floor_mosaic.jpg';
+ $('detail').textContent='Загрузка отметок…';
+ try{
+ const r=await fetch('/api/runs/team_full_cage_2026');if(!r.ok)throw Error();
+ const data=await r.json();if(items.length)return;
+ items=data.items;
+ items.forEach((v,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=v.id;b.style.left='clamp(14px,'+(50+v.x_m*100/3)+'%,100% - 14px)';b.style.top='clamp(14px,'+(50-v.y_m*100/3)+'%,100% - 14px)';b.onclick=()=>selectItem(i);$('floor').append(b)});
+ selectItem(0);
+ }catch{$('detail').innerHTML='<button class="link">Загрузить отметки повторно</button>';$('detail').firstChild.onclick=loadMap}
+}
+function route(){
+ const id=['video','gallery','map','about'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+ document.querySelectorAll('section').forEach(el=>el.hidden=el.id!==id);
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ if(id==='video'){if(!videoKey)loadVideo()}else film.pause();
+ if(id==='gallery')showPhoto(num);
+ if(id==='map')loadMap();
+ scrollTo(0,0);
+}
+onhashchange=route;route();
+</script></body></html>

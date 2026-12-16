@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# ML weights & datasets & flight captures
+*.pt
+*.onnx
+*.rknn
+datasets/
+runs/
+output/
+captures/
+outbox/
+received/
+.hardware.lock
+
+# OS & IDE
+.DS_Store
+.vscode/
+.idea/
+*.log
+
+# Local processing and backups
+/AICode/overlays/
+/offline_lab/vendor/
+/offline_lab/experiments/data/
+/offline_lab/experiments/results.json
+.pytest_cache/
+*.bundle
+.env
+.env.*
+!.env.example
+._*

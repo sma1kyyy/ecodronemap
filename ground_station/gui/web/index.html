@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#163d34">
+  <title>Пионер Мини 2 — полёт и карта находок</title>
+  <meta name="description" content="Подключение дрона, управление полётом, поиск мусора и карта находок.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/quiet.css?v=station-2">
+  <link rel="stylesheet" href="css/clear.css">
+</head>
+<body>
+
+  <!-- СЦЕНА 1 & 2: ИНТЕРАКТИВНЫЙ 3D-ВЬЮПОРТ (100vw x 100vh, Zero-UI Entry до касания опор) -->
+  <div id="stage" class="stage">
+    <canvas id="webgl-canvas" aria-label="Интерактивная 3D-модель БПЛА Геоскан Пионер Мини 2 на площадке 3x3x3 м"></canvas>
+
+    <template id="aircraft-poster-template">
+      <div class="aircraft-poster">
+        <img src="assets/pioneer-mini-2.webp" width="1266" height="669" alt="Пионер Мини 2 спереди и сбоку. Под корпусом видна передняя камера.">
+      </div>
+    </template>
+
+    <!-- Диегетические 1px SVG-выноски и технические бейджи 6 узлов дрона -->
+    <svg id="leader-svg" aria-hidden="true"></svg>
+    <div id="hotspot-badges" class="hotspot-badges"></div>
+
+    <!-- ВЕРХНИЙ ТАКТИЧЕСКИЙ СТАТУС-БАР ТЕЛЕМЕТРИИ (проявляется только после посадки) -->
+    <header id="top-bar" class="top-bar" aria-label="Телеметрия борта">
+      <div class="tb-brand">
+        <span class="station-mark" aria-hidden="true"></span>
+        <span class="station-name">Пионер Мини 2</span>
+        <span class="station-purpose">Наземная станция</span>
+      </div>
+      <div class="station-mode" role="status">
+        <span class="tb-pulse" id="tbPulse" aria-hidden="true"></span>
+        <span id="tbMode">Нет связи</span>
+      </div>
+
+      <div class="tb-actions">
+        <button type="button" id="btnAbout" class="tb-btn" aria-controls="architecture-showcase">О проекте</button>
+        <button type="button" id="btnToggleSimQuick" class="tb-btn" title="Режим демо">
+          <span class="tb-dot" id="tbSimDot"></span>
+          <span>Демо</span>
+        </button>
+        <button type="button" id="btnSync3D" class="tb-btn is-active" title="Синхронизировать 3D-модель на сцене с живой телеметрией полёта">
+          <span>SYNC 3D</span>
+        </button>
+        <button type="button" id="btnReplayLanding" class="tb-btn" title="Повторить кинематографичную двухступенчатую посадку">
+          <span>ПОВТОР</span>
+        </button>
+        <button type="button" id="btnEmergencySoftLand" class="tb-btn tb-btn-danger" title="Посадить дрон · Esc">
+          <span data-station-icon="land"></span>Посадка
+        </button>
+      </div>
+    </header>
+
+    <!-- КОМПАКТНЫЙ СТУДИЙНЫЙ КОНТРОЛЛЕР СЦЕНЫ И CAD-ВЗРЫВА (проявляется после посадки) -->
+    <aside id="studio-pod" class="studio-pod" hidden aria-label="Студийные режимы 3D-модели">
+      <div class="sp-group">
+        <span class="sp-lbl">СЦЕНА</span>
+        <div class="sp-segs">
+          <button type="button" class="sp-seg is-active" data-stage-theme="tactical" title="Тактический графитовый павильон">TACTICAL</button>
+          <button type="button" class="sp-seg" data-stage-theme="cyclorama" title="Светлая архитектурная циклорама">STUDIO</button>
+        </div>
+      </div>
+      <div class="sp-group">
+        <span class="sp-lbl">КОРПУС</span>
+        <div class="sp-segs">
+          <button type="button" class="sp-seg is-active" data-shell-skin="white" title="Серийный белый полимер ABS Пионер Мини 2">БЕЛЫЙ</button>
+          <button type="button" class="sp-seg" data-shell-skin="orange" title="Соревновательный оранжевый корпус Геоскан">ОРАНЖ</button>
+          <button type="button" class="sp-seg" data-shell-skin="carbon" title="Матовый карбоновый прототип">КАРБОН</button>
+        </div>
+      </div>
+      <div class="sp-group sp-explode-group">
+        <button type="button" id="btnToggleExplode" class="sp-lbl sp-lbl-btn" title="Разложить/собрать взрыв-схему БПЛА">CAD ВЗРЫВ</button>
+        <input type="range" id="rngStageExplode" class="sp-range" min="0" max="100" step="1" value="0" aria-label="Степень разборки взрыв-схемы 3D-дрона">
+        <span id="lblStageExplode" class="sp-val">0%</span>
+      </div>
+    </aside>
+
+    <section class="aircraft-caption" aria-labelledby="aircraft-title">
+      <div class="aircraft-heading">
+        <p>Геоскан</p>
+        <h1 id="aircraft-title">Пионер <span>Мини 2</span></h1>
+        <p class="aircraft-purpose">Съёмка участка и поиск мусора с воздуха.</p>
+        <a class="reconstruction-link" href="/3d"><span data-station-icon="layers"></span><span class="reconstruction-label">3D-карта площадки</span></a>
+      </div>
+      <dl class="aircraft-sensors">
+        <div><dt>Передняя камера</dt><dd>OV13B10</dd></div>
+        <div><dt>Нижняя камера</dt><dd>OV9281</dd></div>
+      </dl>
+    </section>
+    <p class="orbit-hint"><span data-station-icon="sim"></span><span class="orbit-instruction">Потяните, чтобы повернуть модель</span></p>
+
+    <nav id="quick-dock" class="quick-dock" aria-label="Основные разделы станции">
+      <button type="button" class="qd-item qd-reset is-active" id="btnResetCamera" title="Обзор · 0" aria-pressed="true">
+        <span data-station-icon="sim"></span><span class="qd-lbl">Обзор</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="power_link" title="Связь · 1" aria-pressed="false">
+        <span data-station-icon="wifi"></span><span class="qd-lbl">Связь</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="cam_main" title="Камера · 2" aria-pressed="false">
+        <span data-station-icon="cam"></span><span class="qd-lbl">Камера</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="motors_front" title="Полёт и поиск · 4" aria-pressed="false">
+        <span data-station-icon="radar"></span><span class="qd-lbl">Поиск</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="rk3576_core" title="Карта находок · 6" aria-pressed="false">
+        <span data-station-icon="layers"></span><span class="qd-lbl">Карта</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- СЛОЙ МНОГООКОННОГО ТАКТИЧЕСКОГО ИНТЕРФЕЙСА (перетаскиваемые и масштабируемые HUD-окна) -->
+  <div id="hud-windows" class="hud-windows"></div>
+
+  <!-- СТЕК ТАКТИЧЕСКИХ УВЕДОМЛЕНИЙ -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <div class="stage-spacer" aria-hidden="true"></div>
+
+  <!-- ПРОДУКТОВАЯ И ИНЖЕНЕРНАЯ БАЗА АРХИТЕКТУРЫ (Scroll-Driven 3D Exploded View) -->
+  <main id="architecture-showcase" class="arch-showcase">
+    <div class="arch-container">
+      <div class="about-intro">
+        <div>
+          <a href="#stage" id="btnBackToStage" class="about-back">← К станции</a>
+          <h2 tabindex="-1" id="project-title">Поиск мусора с воздуха</h2>
+          <p class="about-lede">Посмотрите запись полёта и проверьте, где дрон заметил мусор. На карте можно открыть снимок участка и скачать список находок.</p>
+        </div>
+        <figure class="field-frame">
+          <img src="assets/field-detection.webp" width="960" height="544" loading="lazy" alt="Вид на площадку с борта. Цветные рамки отмечают обнаруженные предметы.">
+          <figcaption>Кадр из записи полёта <span>Рамками отмечены находки</span></figcaption>
+        </figure>
+      </div>
+      <div class="about-grid">
+        <section><span>01 / Съёмка</span><h3>Две камеры</h3><p>Передняя камера показывает путь дрона. Нижняя снимает площадку сверху.</p></section>
+        <section><span>02 / Обработка</span><h3>Распознавание</h3><p>YOLO ищет в кадре пластик, бумагу, металл и другие предметы. Модель работает без интернета.</p></section>
+        <section><span>03 / Результат</span><h3>Карта находок</h3><p>Станция объединяет повторные отметки одного предмета. Список можно скачать в CSV, а точки для карты — в GeoJSON.</p></section>
+      </div>
+      <p class="about-note">В демо используются записи полётов. Управление работает только в симуляторе.</p>
+      <div class="about-links">
+        <a class="about-link" href="https://t.me/sma1kyyy" target="_blank" rel="noopener noreferrer"><span id="telegramQr" aria-label="QR-код Telegram"></span><span>Связаться<small>Telegram ↗</small></span></a>
+        <a class="about-link" href="https://github.com/sma1kyyy/ecodronemap" target="_blank" rel="noopener noreferrer"><span id="githubQr" aria-label="QR-код репозитория"></span><span>Код проекта<small>GitHub ↗</small></span></a>
+        <a class="about-link" href="#stage" id="siteQrLink"><span id="siteQr" aria-hidden="true"></span><span>Этот сайт<small id="siteQrLabel">Открыть на другом устройстве</small></span></a>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="js/app.js?v=station-2"></script>
+  <script type="module" src="js/qr_links.js"></script>
+</body>
+</html>

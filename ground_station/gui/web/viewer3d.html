@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D-модель клетки и автономное исследование по зрению</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  :root {
+    --bg: #e7eee6;
+    --panel: #fbfcf8;
+    --ink: #19382f;
+    --ink-2: #3e5a4d;
+    --ink-3: #566d60;
+    --line: #cbd9ce;
+    --accent: #934a2e;
+    --ok: #2e7d52;
+    --sans: 'Manrope', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    height: 100dvh;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(315px, 28vw, 430px);
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.45 var(--sans);
+  }
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px clamp(16px, 3vw, 48px);
+    background: #163d34;
+    color: #f4f7ed;
+  }
+  .brand, .flight-actions { display: flex; align-items: center; gap: 12px; }
+  .brand a { color: #d3e4d7; text-decoration: none; padding: 10px 0; }
+  .brand a:hover { text-decoration: underline; }
+  .brand h1 { margin: 0; border-left: 1px solid #6c8377; padding-left: 14px; font-size: clamp(17px, 1.65vw, 27px); letter-spacing: -.04em; }
+  .flight-actions { gap: 6px; }
+  .btn {
+    background: #e7eee6; color: var(--ink); border: 0; border-radius: 6px;
+    padding: 8px 13px; font: 600 13px/1.3 var(--sans); text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { background: #d6e4d7; }
+  .flight-actions .btn { min-height: 42px; background: #2c5245; color: white; }
+  .flight-actions .btn:hover { background: #426a5a; }
+  .flight-actions .btn-ok { background: #f0bf6a; color: #23392d; }
+  .flight-actions .btn-ok:hover { background: #ffce7e; }
+  .flight-actions .btn-accent { border: 1px solid #779082; background: transparent; }
+  .btn:disabled { opacity: .48; cursor: default; }
+  :focus-visible { outline: 3px solid #aa7328; outline-offset: 2px; }
+  .scene-view { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  #canvas3d { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #canvas3d:active { cursor: grabbing; }
+  .flat-view { display: none; }
+  .flat-view p { max-width: 34ch; margin: 0 0 16px; }
+  body.flat-map .scene-view { display: grid; grid-template: 1fr / 1fr; place-items: center; }
+  body.flat-map .flat-view { display: block; padding: 18px; text-align: center; }
+  body.flat-map :is(#canvas3d, .view-tools, .legend, .model-layers) { display: none; }
+  .view-tools {
+    position: absolute; top: 16px; left: 16px; display: flex; padding: 3px; align-items: stretch;
+    border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
+  }
+  .view-tools button { min-width: 40px; min-height: 38px; border: none; background: none; color: var(--ink); cursor: pointer; font: 600 18px var(--sans); }
+  .view-tools button:hover { background: #e5eee4; border-radius: 5px; }
+  .view-tools button:last-child { padding: 0 12px; border-left: 1px solid var(--line); font-size: 13px; }
+  .legend { position: absolute; bottom: 12px; left: 16px; display: flex; gap: 14px; color: var(--ink-2); font-size: 12px; background: #eef4edeb; padding: 5px 8px; border-radius: 6px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .panel { overflow-y: auto; overscroll-behavior: contain; padding: 20px clamp(16px, 2vw, 32px); background: var(--panel); border-left: 1px solid var(--line); }
+  .panel > div + div { border-top: 1px solid var(--line); padding-top: 17px; margin-top: 17px; }
+  .sec-title { display: block; margin: 0 0 9px; font: 650 16px/1.3 var(--sans); letter-spacing: -.025em; }
+  .run-select { width: 100%; padding: 9px; font: inherit; background: #edf3eb; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); }
+  .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+  .kv .k { color: var(--ink-3); font-size: 12px; }
+  .kv .v { font: 600 13px/1.45 var(--mono); overflow-wrap: anywhere; }
+  .walls-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 7px; }
+  .w-pill { font-size: 12px; padding: 4px; border-bottom: 2px solid var(--line); }
+  .w-pill.is-ok { color: var(--ok); border-color: var(--ok); }
+  .toggles, .row-actions { display: flex; gap: 6px 12px; flex-wrap: wrap; }
+  .toggles label { display: flex; align-items: center; gap: 3px; min-height: 32px; cursor: pointer; }
+  .toggles input { accent-color: var(--ok); }
+  .trash-list { display: grid; gap: 6px; }
+  .trash-item { display: flex; gap: 10px; align-items: center; padding: 6px; background: #edf2eb; border-radius: 5px; cursor: pointer; }
+  .trash-item img { width: 36px; height: 36px; object-fit: cover; }
+  .trash-meta { display: grid; }
+  .log-box { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); color: var(--ink-2); }
+  @media (max-width: 780px) {
+    body { grid-template: auto minmax(0, 1fr) min(37dvh, 360px) / minmax(0, 1fr); }
+    .topbar { flex-wrap: wrap; padding: 8px 12px 10px; gap: 4px 12px; }
+    .brand { gap: 10px; }
+    .brand a { padding-block: 6px; }
+    .brand h1 { font-size: 18px; }
+    .flight-actions { flex: 1 1 100%; }
+    .flight-actions button { flex: 1 1 auto; padding: 7px; }
+    .panel { border: 0; border-top: 1px solid var(--line); padding: 16px 18px; }
+    .view-tools { top: 8px; left: 10px; }
+    .legend { position: static; flex-wrap: wrap; gap: 5px 12px; margin: 3px 0; }
+    .scene-view { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  }
+  @media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+    body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) min(38vw, 340px); }
+    .topbar { flex-wrap: nowrap; padding-block: 5px; }
+    .flight-actions { flex: 0 1 auto; }
+    .brand h1 { font-size: 15px; }
+    .legend { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <a href="/">← Станция</a>
+    <h1>3D-модель площадки</h1>
+  </div>
+  <div class="flight-actions">
+    <button id="btnSim" class="btn">Симулятор</button>
+    <button id="btnStart" class="btn btn-ok" title="Старт автооблёта по зрению">Начать облёт</button>
+    <button id="btnStop" class="btn btn-accent">Стоп / Посадка</button>
+  </div>
+</header>
+
+<main class="scene-view" aria-label="Трёхмерная реконструкция">
+  <canvas id="canvas3d" aria-label="Модель площадки с траекторией и находками"></canvas>
+  <div class="flat-view">
+    <p>Для объёмного вида нужен WebGL. Находки можно посмотреть на двухмерной карте.</p>
+    <a class="btn" id="flat-map-link" href="/?panel=map">Открыть карту находок</a>
+  </div>
+  <div class="view-tools" role="group" aria-label="Ракурс модели">
+    <button id="zoomOut" aria-label="Отдалить">−</button>
+    <button id="zoomIn" aria-label="Приблизить">+</button>
+    <button id="resetView">Общий вид</button>
+  </div>
+<div class="legend">
+  <span><i class="dot" style="background:#2E7D52"></i>Траектория</span>
+  <span><i class="dot" style="background:#2C6E86"></i>Точки сетки (MAIN)</span>
+  <span><i class="dot" style="background:#C9501D"></i>Мусор (OPT + YOLO)</span>
+</div>
+</main>
+
+<aside class="panel">
+  <div>
+    <label class="sec-title" for="runSelect">Источник 3D-сцены</label>
+    <select id="runSelect" class="run-select">
+      <option value="">Живое исследование (Live)</option>
+    </select>
+  </div>
+
+  <div>
+    <div class="sec-title">Положение относительно клетки</div>
+    <div class="kv-grid">
+      <div class="kv"><div class="k">Статус</div><div class="v" id="stStage">idle</div></div>
+      <div class="kv"><div class="k">Габариты клетки</div><div class="v" id="stSize">—</div></div>
+      <div class="kv"><div class="k">Дрон в клетке</div><div class="v" id="stPose">—</div></div>
+      <div class="kv"><div class="k">Сетка MAIN</div><div class="v" id="stNet">—</div></div>
+      <div class="kv"><div class="k">Покрытие пола</div><div class="v" id="stCov">0%</div></div>
+      <div class="kv"><div class="k">Мусор (OPT+YOLO)</div><div class="v" id="stTrash">0</div></div>
+      <div class="kv"><div class="k">Контур / Связь</div><div class="v" id="stLink">standby</div></div>
+      <div class="kv"><div class="k">Целостность</div><div class="v" id="stSha">—</div></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">Обнаруженные стены клетки</div>
+    <div class="walls-row">
+      <div class="w-pill" id="wNorth">С (+Y)</div>
+      <div class="w-pill" id="wEast">В (+X)</div>
+      <div class="w-pill" id="wSouth">Ю (−Y)</div>
+      <div class="w-pill" id="wWest">З (−X)</div>
+    </div>
+  </div>
+
+  <div class="model-layers">
+    <div class="sec-title">Слои 3D-модели</div>
+    <div class="toggles">
+      <label><input type="checkbox" id="chkWalls" checked> Стены</label>
+      <label><input type="checkbox" id="chkPoints" checked> Точки сетки</label>
+      <label><input type="checkbox" id="chkTraj" checked> Траектория</label>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">Экспорт 3D-модели и карты</div>
+    <div class="row-actions" id="exportLinks">
+      <span style="font-size:11.5px;color:var(--ink-3);">Доступно после завершения облёта</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">Найденный мусор</div>
+    <div class="trash-list" id="trashList"></div>
+  </div>
+
+  <div class="log-box" id="logBox">Ожидание запуска исследования по камерам MAIN + OPT...</div>
+</aside>
+
+
+
+<script type="module">
+import * as THREE from '/vendor/three.module.min.js';
+import { createSceneContext } from '/js/webgl_context.js';
+
+const canvas = document.getElementById('canvas3d');
+function createMapRenderer() {
+  const context = createSceneContext(canvas);
+  if (!context) return null;
+  try {
+    return new THREE.WebGLRenderer({ canvas, context });
+  } catch (error) {
+    console.warn('Не удалось открыть объёмную карту.', error);
+    return null;
+  }
+}
+const renderer = createMapRenderer();
+document.body.classList.toggle('flat-map', !renderer);
+renderer?.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer?.setClearColor(0xe7eee6, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(46, 1, 0.05, 60);
+
+// Студийное освещение без кислотных акцентов
+scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const dirLight = new THREE.DirectionalLight(0xfffaf0, 0.75);
+dirLight.position.set(4, 7, 5);
+scene.add(dirLight);
+
+// Орбитальное управление камерой мышью / касанием
+const OVERVIEW = { az: 0.72, el: 0.56, dist: 7.7 };
+const orbit = { ...OVERVIEW, target: new THREE.Vector3(0, 1.4, 0) };
+let dragging = false, px = 0, py = 0;
+canvas.addEventListener('pointerdown', (event) => {
+  if (!event.isPrimary || event.button !== 0) return;
+  canvas.setPointerCapture(event.pointerId);
+  dragging = true;
+  px = event.clientX;
+  py = event.clientY;
+});
+canvas.addEventListener('lostpointercapture', () => { dragging = false; });
+window.addEventListener('pointerup', () => { dragging = false; });
+window.addEventListener('pointermove', (e) => {
+  if (!dragging || !e.isPrimary) return;
+  orbit.az -= (e.clientX - px) * 0.007;
+  orbit.el = Math.max(0.08, Math.min(1.48, orbit.el + (e.clientY - py) * 0.007));
+  px = e.clientX; py = e.clientY;
+});
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  scaleViewDistance(1 + e.deltaY * 0.001);
+}, { passive: false });
+
+function scaleViewDistance(factor) {
+  orbit.dist = Math.max(1.8, Math.min(14, orbit.dist * factor));
+}
+document.getElementById('zoomIn').addEventListener('click', () => scaleViewDistance(0.8));
+document.getElementById('zoomOut').addEventListener('click', () => scaleViewDistance(1.25));
+document.getElementById('resetView').addEventListener('click', () => Object.assign(orbit, OVERVIEW));
+
+function resizeViewport() {
+  const width = Math.max(1, canvas.clientWidth);
+  const height = Math.max(1, canvas.clientHeight);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height, false);
+}
+if (renderer) {
+  new ResizeObserver(resizeViewport).observe(canvas);
+  resizeViewport();
+}
+
+// Группы 3D-сцены
+const rootGroup = new THREE.Group();
+scene.add(rootGroup);
+const floorGroup = new THREE.Group();
+const wallsGroup = new THREE.Group();
+const pointsGroup = new THREE.Group();
+const trajGroup = new THREE.Group();
+const trashGroup = new THREE.Group();
+const droneGroup = new THREE.Group();
+rootGroup.add(floorGroup, wallsGroup, pointsGroup, trajGroup, trashGroup, droneGroup);
+
+// Опорная сетка пола
+const gridHelper = new THREE.GridHelper(6, 12, 0x8eab9a, 0xc3d3c7);
+gridHelper.position.y = -0.004;
+scene.add(gridHelper);
+
+// 3D-маркер дрона (корпус + направление носа MAIN)
+const droneBody = new THREE.Mesh(
+  new THREE.BoxGeometry(0.18, 0.06, 0.18),
+  new THREE.MeshStandardMaterial({ color: 0x1C1B18, roughness: 0.4 })
+);
+const noseCone = new THREE.Mesh(
+  new THREE.ConeGeometry(0.055, 0.16, 12),
+  new THREE.MeshStandardMaterial({ color: 0xC9501D, roughness: 0.35 })
+);
+noseCone.rotation.x = -Math.PI / 2;
+noseCone.position.set(0, 0, -0.15);
+droneGroup.add(droneBody, noseCone);
+
+const texLoader = new THREE.TextureLoader();
+let currentRun = new URLSearchParams(location.search).get('run') || '';
+let lastFloorTick = 0;
+let floorMat = null;
+
+function clearGroup(g) {
+  while (g.children.length) {
+    const ch = g.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+    if (ch.material) {
+      if (Array.isArray(ch.material)) ch.material.forEach((m) => m.dispose());
+      else ch.material.dispose();
+    }
+  }
+}
+
+function rebuildScene(data) {
+  const b = data.cage_bounds_m || { x_min: -1.5, x_max: 1.5, y_min: -1.5, y_max: 1.5, z_max: 2.8 };
+  const w = Math.max(0.5, b.x_max - b.x_min);
+  const l = Math.max(0.5, b.y_max - b.y_min);
+  const h = Math.max(1.5, b.z_max || 2.8);
+  const cx = 0.5 * (b.x_min + b.x_max);
+  const cy = 0.5 * (b.y_min + b.y_max); // room Y -> Three.js -Z
+
+  orbit.target.set(cx, h * 0.5, -cy);
+
+  // 1. Пол с живым ортофотопланом
+  clearGroup(floorGroup);
+  const floorGeo = new THREE.PlaneGeometry(w, l);
+  floorGeo.rotateX(-Math.PI / 2);
+  const floorUrl = currentRun
+    ? `/files/${encodeURIComponent(currentRun)}/floor_mosaic.jpg`
+    : `/api/explore/floor.jpg?t=${Date.now()}`;
+  const now = performance.now();
+  if (!floorMat || now - lastFloorTick > 2200 || currentRun) {
+    lastFloorTick = now;
+    const tex = texLoader.load(floorUrl);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    floorMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  }
+  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.position.set(cx, 0.002, -cy);
+  floorGroup.add(floorMesh);
+
+  // 2. Каркас и полупрозрачные стенки клетки (с реальными фото стен, если сохранены)
+  clearGroup(wallsGroup);
+  const boxGeo = new THREE.BoxGeometry(w, h, l);
+  const edges = new THREE.EdgesGeometry(boxGeo);
+  const frame = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x2C6E86, transparent: true, opacity: 0.72 }));
+  frame.position.set(cx, h * 0.5, -cy);
+  wallsGroup.add(frame);
+
+  const wallDefs = [
+    { key: 'north', w: w, pos: [cx, h * 0.5, -b.y_max], rotY: 0 },
+    { key: 'south', w: w, pos: [cx, h * 0.5, -b.y_min], rotY: Math.PI },
+    { key: 'east',  w: l, pos: [b.x_max, h * 0.5, -cy], rotY: -Math.PI / 2 },
+    { key: 'west',  w: l, pos: [b.x_min, h * 0.5, -cy], rotY: Math.PI / 2 },
+  ];
+  const savedWalls = new Set(data.wall_textures || []);
+  for (const wd of wallDefs) {
+    const wg = new THREE.PlaneGeometry(wd.w, h);
+    let wm;
+    if (currentRun && savedWalls.has(wd.key)) {
+      const wt = texLoader.load(`/files/${encodeURIComponent(currentRun)}/wall_${wd.key}.jpg`);
+      wt.colorSpace = THREE.SRGBColorSpace;
+      wm = new THREE.MeshBasicMaterial({ map: wt, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+    } else {
+      wm = new THREE.MeshBasicMaterial({ color: 0x2C6E86, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false });
+    }
+    const mesh = new THREE.Mesh(wg, wm);
+    mesh.position.set(...wd.pos);
+    mesh.rotation.y = wd.rotY;
+    wallsGroup.add(mesh);
+  }
+  wallsGroup.visible = document.getElementById('chkWalls').checked;
+
+  // 3. Облако визуальных попаданий по сетке от передней камеры MAIN
+  clearGroup(pointsGroup);
+  const wpts = data.wall_points || [];
+  if (wpts.length) {
+    const arr = new Float32Array(wpts.length * 3);
+    wpts.forEach((p, i) => {
+      arr[i * 3] = p.x;
+      arr[i * 3 + 1] = p.z;
+      arr[i * 3 + 2] = -p.y;
+    });
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    const pm = new THREE.PointsMaterial({ color: 0x2C6E86, size: 0.055 });
+    pointsGroup.add(new THREE.Points(pg, pm));
+  }
+  pointsGroup.visible = document.getElementById('chkPoints').checked;
+
+  // 4. 3D-траектория полёта дрона
+  clearGroup(trajGroup);
+  const traj = data.trajectory || [];
+  if (traj.length >= 2) {
+    const pts = traj.map((t) => new THREE.Vector3(t.x, t.z, -t.y));
+    const tg = new THREE.BufferGeometry().setFromPoints(pts);
+    const tm = new THREE.LineBasicMaterial({ color: 0x2E7D52, linewidth: 2 });
+    trajGroup.add(new THREE.Line(tg, tm));
+  }
+  trajGroup.visible = document.getElementById('chkTraj').checked;
+
+  // 5. 3D-маркеры мусора
+  clearGroup(trashGroup);
+  const trash = data.trash_items || [];
+  for (const it of trash) {
+    const cyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.065, 0.065, 0.12, 16),
+      new THREE.MeshStandardMaterial({ color: 0xC9501D, roughness: 0.35 })
+    );
+    cyl.position.set(it.x_m, 0.06, -it.y_m);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.09, 0.125, 24),
+      new THREE.MeshBasicMaterial({ color: 0xC9501D, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(it.x_m, 0.01, -it.y_m);
+    trashGroup.add(cyl, ring);
+  }
+
+  // 6. Положение дрона в 3D
+  const dp = data.drone_world_m || [0, 0, 0.05];
+  droneGroup.position.set(dp[0], Math.max(0.04, dp[2]), -dp[1]);
+  droneGroup.rotation.y = ((data.drone_yaw_deg || 0) * Math.PI) / 180;
+}
+
+function updateUI(sceneData, statusData) {
+  const est = sceneData || {};
+  const st = statusData || {};
+  document.getElementById('stStage').textContent = st.stage || est.explorer_stage || (currentRun ? 'archive' : 'idle');
+  const sz = est.cage_size_m || [0, 0, 0];
+  document.getElementById('stSize').textContent = `${sz[0].toFixed(2)}×${sz[1].toFixed(2)}×${sz[2].toFixed(1)} м`;
+  const dic = est.drone_in_cage_m || [0, 0, 0];
+  document.getElementById('stPose').textContent = `${dic[0] >= 0 ? '+' : ''}${dic[0].toFixed(2)}, ${dic[1] >= 0 ? '+' : ''}${dic[1].toFixed(2)}, ${dic[2].toFixed(2)} м`;
+  const scan = st.last_scan || {};
+  document.getElementById('stNet').textContent = scan.visual_wall_dist_m != null
+    ? `${scan.visual_wall_dist_m.toFixed(2)} м (${scan.recommended_action || 'OK'})`
+    : '—';
+  document.getElementById('stCov').textContent = `${(est.coverage_pct || 0).toFixed(0)}%`;
+  const trash = est.trash_items || [];
+  const filteredOut = est.outside_cage_filtered_count || 0;
+  document.getElementById('stTrash').textContent = filteredOut ? `${trash.length} (отсеяно ${filteredOut})` : String(trash.length);
+
+  const linkMap = {
+    online: 'Онлайн',
+    link_lost_onboard_flying: 'ОБРЫВ Wi-Fi · борт сам!',
+    reconnected_syncing: 'Докачка с борта…',
+    synced_verified: 'Синхронизировано',
+    standby: 'Ожидание',
+  };
+  const modeLbl = st.execution_mode === 'onboard' ? 'Борт' : (st.execution_mode === 'ground_sim' ? 'Сим' : 'Станция');
+  document.getElementById('stLink').textContent = `${modeLbl} · ${linkMap[st.link_state] || st.link_state || 'OK'}`;
+  document.getElementById('stSha').textContent = st.sha256_verified ? 'SHA-256 ✓' : (st.link_drops_survived ? `Обрывов пережито: ${st.link_drops_survived}` : '—');
+
+  const wd = est.walls_discovered || {};
+  document.getElementById('wNorth').classList.toggle('is-ok', !!wd.north);
+  document.getElementById('wEast').classList.toggle('is-ok', !!wd.east);
+  document.getElementById('wSouth').classList.toggle('is-ok', !!wd.south);
+  document.getElementById('wWest').classList.toggle('is-ok', !!wd.west);
+
+  // Ссылки на скачивание 3D-модели
+  const rid = currentRun || st.last_run_id || (est.run_id && est.run_id !== 'EXPLORE_LIVE' ? est.run_id : '');
+  const expEl = document.getElementById('exportLinks');
+  if (rid) {
+    const base = `/files/${encodeURIComponent(rid)}`;
+    expEl.innerHTML = `
+      <a class="btn btn-accent" href="${base}/cage_3d.obj" download>Скачать .OBJ</a>
+      <a class="btn" href="${base}/cage_3d.mtl" download>.MTL</a>
+      <a class="btn" href="${base}/cage_3d.ply" download>Облако .PLY</a>
+      <a class="btn" href="${base}/detections.json" download>GeoJSON</a>
+      <a class="btn" href="${base}/room_map.jpg" target="_blank">2D-план</a>
+    `;
+  }
+
+  // Список найденного мусора
+  const tEl = document.getElementById('trashList');
+  if (!trash.length) {
+    tEl.innerHTML = '<div style="font-size:11.5px;color:var(--ink-3);">Пока нет зафиксированных находок</div>';
+  } else {
+    tEl.innerHTML = trash.map((it) => {
+      const imgTag = rid && it.crop_icon
+        ? `<img src="/files/${encodeURIComponent(rid)}/${it.crop_icon}" alt="">`
+        : '';
+      return `<div class="trash-item" data-x="${it.x_m}" data-y="${it.y_m}">
+        ${imgTag}
+        <div class="trash-meta">
+          <b>#${it.id} ${it.class_name}</b>
+          <span>X ${it.x_m >= 0 ? '+' : ''}${it.x_m.toFixed(2)} · Y ${it.y_m >= 0 ? '+' : ''}${it.y_m.toFixed(2)} м · ${Math.round((it.confidence || 0) * 100)}%</span>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  if (st.logs && st.logs.length) {
+    const lb = document.getElementById('logBox');
+    lb.textContent = st.logs.slice(-10).join('\n');
+    lb.scrollTop = lb.scrollHeight;
+  }
+}
+
+async function refreshRunsList() {
+  try {
+    const r = await fetch('/api/runs');
+    const j = await r.json();
+    const sel = document.getElementById('runSelect');
+    const runs3d = (j.runs || []).filter(
+      (run) => run.has_3d || (run.files || []).includes('cage_3d.json') || String(run.run).startsWith('explore_') || String(run.run).startsWith('team_')
+    );
+    if (!currentRun && !window.__userPickedLive3d) {
+      const preferred = runs3d.find((x) => x.run === 'team_full_cage_2026') || runs3d[0];
+      if (preferred) {
+        currentRun = preferred.run;
+        poll();
+      }
+    }
+    const opts = ['<option value="">Живое исследование (Live)</option>'];
+    for (const run of runs3d) {
+      const s = run.run === currentRun ? 'selected' : '';
+      opts.push(`<option value="${run.run}" ${s}>${run.run}</option>`);
+    }
+    sel.innerHTML = opts.join('');
+  } catch {}
+}
+
+async function poll() {
+  if (!renderer) {
+    document.getElementById('flat-map-link').href = currentRun
+      ? `/map?run=${encodeURIComponent(currentRun)}` : '/?panel=map';
+  }
+  try {
+    const q = currentRun ? `?run=${encodeURIComponent(currentRun)}` : '';
+    const [s3r, str] = await Promise.all([
+      fetch(`/api/explore/scene3d${q}`).then((r) => r.json()),
+      fetch('/api/explore/status').then((r) => r.json()),
+    ]);
+    if (s3r && s3r.ok !== false) {
+      if (renderer) rebuildScene(s3r);
+      updateUI(s3r, str);
+    }
+  } catch {}
+}
+
+document.getElementById('runSelect').addEventListener('change', (e) => {
+  currentRun = e.target.value || '';
+  window.__userPickedLive3d = !currentRun;
+  floorMat = null;
+  poll();
+});
+document.getElementById('chkWalls').addEventListener('change', (e) => { wallsGroup.visible = e.target.checked; });
+document.getElementById('chkPoints').addEventListener('change', (e) => { pointsGroup.visible = e.target.checked; });
+document.getElementById('chkTraj').addEventListener('change', (e) => { trajGroup.visible = e.target.checked; });
+
+document.getElementById('btnSim').addEventListener('click', async () => {
+  await fetch('/api/sim/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
+  poll();
+});
+document.getElementById('btnStart').addEventListener('click', async () => {
+  currentRun = '';
+  document.getElementById('runSelect').value = '';
+  floorMat = null;
+  await fetch('/api/explore/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ altitude_m: 1.50, stop_dist_m: 0.82, max_legs: 5 }),
+  });
+  poll();
+});
+document.getElementById('btnStop').addEventListener('click', async () => {
+  await fetch('/api/explore/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  poll();
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const viewDistance = orbit.dist / Math.min(1, camera.aspect);
+  camera.position.set(
+    orbit.target.x + Math.sin(orbit.az) * Math.cos(orbit.el) * viewDistance,
+    orbit.target.y + Math.sin(orbit.el) * viewDistance,
+    orbit.target.z + Math.cos(orbit.az) * Math.cos(orbit.el) * viewDistance
+  );
+  camera.lookAt(orbit.target);
+  renderer.render(scene, camera);
+}
+
+refreshRunsList();
+poll();
+setInterval(poll, 1100);
+setInterval(refreshRunsList, 6000);
+if (renderer) animate();
+</script>
+</body>
+</html>

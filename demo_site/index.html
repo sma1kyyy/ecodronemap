@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru" data-station="demo">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script>
+    if(document.documentElement.dataset.station==='demo' &&
+       new URLSearchParams(location.search).get('view')!=='studio' &&
+       matchMedia('(max-width:800px), (pointer:coarse) and (max-width:1100px)').matches)
+      location.replace('/mobile'+location.hash);
+  </script>
+  <meta name="theme-color" content="#0B0E13">
+  <title>EcoDroneMap — поиск мусора с воздуха</title>
+  <meta name="description" content="Записи с двух камер дрона, распознавание мусора и карта находок. Скачайте данные в GeoJSON или CSV.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/app.css?v=dock1">
+<link rel="stylesheet" href="/css/modes.css?v=story1"><link rel="icon" href="data:,"></head>
+<body>
+  <style>#liteLink{position:fixed;bottom:15%;left:50%;transform:translateX(-50%);z-index:9999;background:#fff;color:#16473e;padding:12px;border-radius:20px}html[data-station=local] #liteLink,body.is-landed #liteLink{display:none}</style>
+  <a id="liteLink" href="/mobile">Версия без 3D</a>
+
+  <!-- СЦЕНА 1 & 2: ИНТЕРАКТИВНЫЙ 3D-ВЬЮПОРТ (100vw x 100vh, Zero-UI Entry до касания опор) -->
+  <dialog id="stationHelp"><h3>Локальная станция</h3><p>На Mac запустите EcoDroneMap.command и подключитесь к Wi-Fi дрона. Станция работает без интернета.</p><div class="ed-tabs"><a rel="noopener noreferrer" target="_blank" href="http://127.0.0.1:8765/">Открыть станцию</a><form method="dialog"><button>Закрыть</button></form></div></dialog>
+  <div id="stage" class="stage">
+    <canvas id="webgl-canvas" aria-label="Интерактивная 3D-модель БПЛА Геоскан Пионер Мини 2 на площадке 3x3x3 м"></canvas>
+
+    <!-- Диегетические 1px SVG-выноски и технические бейджи 6 узлов дрона -->
+    <svg id="leader-svg" aria-hidden="true"></svg>
+    <div id="hotspot-badges" class="hotspot-badges"></div>
+
+    <!-- ВЕРХНИЙ ТАКТИЧЕСКИЙ СТАТУС-БАР ТЕЛЕМЕТРИИ (проявляется только после посадки) -->
+    <header id="top-bar" class="top-bar" aria-label="Телеметрия борта">
+      <div class="tb-brand">
+        <span class="tb-pulse" id="tbPulse"></span>
+        <div class="tb-ident">
+          <span class="tb-code">EcoDroneMap</span>
+          <span class="tb-model">Геоскан Пионер Мини 2</span>
+        </div>
+      </div>
+
+      <!-- Только состояние режима: никаких выдуманных метрик на главном экране -->
+      <div class="tb-telemetry">
+        <div class="tb-cell">
+          <span class="tb-k">Режим</span>
+          <span class="tb-v" id="tbMode">Ожидание</span>
+        </div>
+      </div>
+
+      <div class="tb-actions">
+        <nav id="stationModes" aria-label="Режим работы"><a class="tb-btn" id="demoMode" href="https://ecodronemap.ru/">Демо</a><a class="tb-btn" href="/atlas">Atlas 4</a><button type="button" class="tb-btn" id="localMode">Дрон</button></nav>
+        <button type="button" id="btnSync3D" class="tb-btn is-active" title="Синхронизировать 3D-модель на сцене с живой телеметрией полёта">
+          <span>Связать с 3D</span>
+        </button>
+        <button type="button" id="btnReplayLanding" class="tb-btn" title="Повторить анимацию посадки">
+          <span>Повтор посадки</span>
+        </button>
+        <button type="button" id="btnEmergencySoftLand" class="tb-btn tb-btn-danger" title="Плавная посадка (Esc)">
+          <span>Посадка<span class="tb-sub"> [ESC]</span></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- КОМПАКТНЫЙ СТУДИЙНЫЙ КОНТРОЛЛЕР СЦЕНЫ И CAD-ВЗРЫВА (проявляется после посадки) -->
+    <aside id="studio-pod" class="studio-pod" hidden aria-label="Студийные режимы 3D-модели">
+      <div class="sp-group">
+        <span class="sp-lbl">СЦЕНА</span>
+        <div class="sp-segs">
+          <button type="button" class="sp-seg is-active" data-stage-theme="tactical" title="Тактический графитовый павильон">TACTICAL</button>
+          <button type="button" class="sp-seg" data-stage-theme="cyclorama" title="Светлая архитектурная циклорама">STUDIO</button>
+        </div>
+      </div>
+      <div class="sp-group">
+        <span class="sp-lbl">КОРПУС</span>
+        <div class="sp-segs">
+          <button type="button" class="sp-seg is-active" data-shell-skin="white" title="Серийный белый полимер ABS Пионер Мини 2">БЕЛЫЙ</button>
+          <button type="button" class="sp-seg" data-shell-skin="orange" title="Соревновательный оранжевый корпус Геоскан">ОРАНЖ</button>
+          <button type="button" class="sp-seg" data-shell-skin="carbon" title="Матовый карбоновый прототип">КАРБОН</button>
+        </div>
+      </div>
+      <div class="sp-group sp-explode-group">
+        <button type="button" id="btnToggleExplode" class="sp-lbl sp-lbl-btn" title="Разложить/собрать взрыв-схему БПЛА">CAD ВЗРЫВ</button>
+        <input type="range" id="rngStageExplode" class="sp-range" min="0" max="100" step="1" value="0" aria-label="Степень разборки взрыв-схемы 3D-дрона">
+        <span id="lblStageExplode" class="sp-val">0%</span>
+      </div>
+    </aside>
+
+    <!-- ПОДСКАЗКА СЦЕНЫ И ИНДИКАТОР СКРОЛЛА (ненавязчивые микро-подписи после посадки) -->
+    <div id="stage-hint" class="stage-hint">
+      <span>Вращайте дрон мышью или пальцем</span>
+    </div>
+
+    <nav id="quick-dock" class="quick-dock" aria-label="Основные разделы станции">
+      <button type="button" class="qd-item" data-hotspot="power_link" title="Подключение и проверка связи · 1" aria-keyshortcuts="1">
+        <span class="qd-key">01</span>
+        <span class="qd-lbl">Связь</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="cam_main" title="Передняя камера и наклон · 2" aria-keyshortcuts="2">
+        <span class="qd-key">02</span>
+        <span class="qd-lbl">Камера</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="cam_opt" title="Вид сверху и высота · 3" aria-keyshortcuts="3">
+        <span class="qd-key">03</span>
+        <span class="qd-lbl">Нижняя камера</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="motors_front" title="Полёт и поиск мусора · 4" aria-keyshortcuts="4">
+        <span class="qd-key">04</span>
+        <span class="qd-lbl">Поиск</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="motors_rear" title="Показатели и записи полётов · 5" aria-keyshortcuts="5">
+        <span class="qd-key">05</span>
+        <span class="qd-lbl">Телеметрия</span>
+      </button>
+      <button type="button" class="qd-item" data-hotspot="rk3576_core" title="Находки и экспорт · 6" aria-keyshortcuts="6">
+        <span class="qd-key">06</span>
+        <span class="qd-lbl">Карта</span>
+      </button>
+      <button type="button" class="qd-item qd-reset" id="btnResetCamera" title="Закрыть окна и вернуть общий вид · 0" aria-keyshortcuts="0">
+        <span class="qd-key">00</span>
+        <span class="qd-lbl">Обзор</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- СЛОЙ МНОГООКОННОГО ТАКТИЧЕСКОГО ИНТЕРФЕЙСА (перетаскиваемые и масштабируемые HUD-окна) -->
+  <div id="hud-windows" class="hud-windows"></div>
+
+  <!-- СТЕК ТАКТИЧЕСКИХ УВЕДОМЛЕНИЙ -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- ПРОДУКТОВАЯ И ИНЖЕНЕРНАЯ БАЗА АРХИТЕКТУРЫ (Scroll-Driven 3D Exploded View) -->
+  <main id="architecture-showcase" class="arch-showcase">
+    <div class="arch-spacer" aria-hidden="true"></div>
+
+    <div class="arch-container">
+      <a href="#stage" id="btnBackToStage" class="about-back">↑ К станции</a>
+      <section><small>01 / EcoDroneMap</small>
+        <h1>Где остался мусор?</h1>
+        <p>Дрон снимает участок, а станция отмечает находки на карте. После облёта можно открыть снимок каждой точки и решить, куда отправить людей на уборку.</p>
+      </section>
+      <section><small>02 / Обзор</small>
+        <h2>Две камеры, две задачи</h2>
+        <p>Передняя камера на поворотном подвесе показывает путь. Нижняя смотрит под дрон и снимает землю для карты.</p>
+        <p>Для осмотра по сторонам дрон разворачивается на месте. Так он может осмотреть участок без панорамной камеры. Пока дрон смотрит вперёд, препятствия сзади остаются вне кадра.</p>
+      </section>
+      <section><small>03 / Полёт</small>
+        <h2>Вручную или по маршруту</h2>
+        <p>В ручном режиме пилот выбирает направление и может задержаться над находкой. В симуляторе дрон исследует неизвестную площадку и ищет путь обратно. <a style="color:inherit;text-decoration:underline" href="/assets/explore/index.html">Запустить автообход ↗</a></p>
+        <p>Площадка 3 × 3 × 3 м служила для испытаний. Цель проекта — обследовать дворы, парки и берега. Для каждого нового участка нужно задать границы и проверить навигацию. Автономный полёт на открытой местности пока не проверен.</p>
+      </section>
+      <section><small>04 / Распознавание</small>
+        <h2>От кадра до находки</h2>
+        <p>YOLO выделяет предметы, а вторая модель узнаёт банки, бутылки и обёртки. На снимках сверху модель сравнивает четыре поворота каждого предмета. Жёлтая рамка «Проверить» означает, что тип предмета неясен. Такие находки не добавляются на карту автоматически.</p>
+        <figure><img src="assets/field-detection.webp" width="960" height="544" loading="lazy" alt="Предметы на полу, отмеченные моделью"></figure>
+        <p>На локальной станции обработка идёт на компьютере рядом с пилотом. Интернет для распознавания не нужен.</p>
+      </section>
+      <section><small>05 / Результат</small>
+        <h2>19 отметок на карте</h2>
+        <p>Снимки пола собраны в единую мозаику. На 3D-модели можно повернуть площадку, выбрать отметку и сверить её с исходным кадром. Координаты указаны в метрах относительно центра площадки.</p>
+        <p>Список находок можно скачать в CSV, точки — в GeoJSON, а модель площадки — в OBJ.</p>
+        <div class="ed-tabs demo-links"><a href="/atlas">Проверить находки ↗</a><a href="/3d?run=team_full_cage_2026" target="_blank" rel="noopener">Открыть 3D-карту ↗</a><a href="/map?run=team_full_cage_2026" target="_blank" rel="noopener">Мозаика ↗</a></div>
+      </section>
+      <div class="about-links">
+        <a class="about-link" href="https://t.me/sma1kyyy" target="_blank" rel="noopener noreferrer"><span id="telegramQr" aria-label="QR-код Telegram"></span><span>Связаться<small>Telegram ↗</small></span></a>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="js/app.js?v=mobile1"></script>
+  <script type="module" src="js/qr_links.js?v=telegram"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Обследование участка · EcoDroneMap</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 16px;max-width:980px;background:#f5f6f1;color:#182f2b;font:16px/1.45 system-ui}header,.row,.keys{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}a{color:#106450;text-decoration:none}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.04em;margin:28px 0 16px}main{display:grid;grid-template-columns:1fr 270px;gap:26px}canvas{width:100%;display:block;border-radius:14px;cursor:crosshair;touch-action:manipulation}button,select{border:none;background:#dfeae4;color:inherit;min-height:44px;padding:8px 12px;border-radius:10px;font:inherit;cursor:pointer}button:disabled{opacity:.48;cursor:default}#go{background:#086550;color:white;flex:1}#back,select{width:100%;margin-bottom:10px}#back{margin-top:10px}small,.keys,p{font-size:14px;color:#47605a}.keys{justify-content:flex-start;gap:14px;margin-top:12px}.keys span:before{content:'';display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:3px;background:var(--c)}h2{font-size:21px;margin:12px 0}dl{margin:8px 0 16px}dl div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #d5ded8}dd{font-weight:600;margin:0}label{display:block;margin:10px 0}input{accent-color:#086550}
+@media(max-width:720px){main{grid-template-columns:1fr;gap:4px}body{padding-top:12px}h1{margin:14px 0}.keys{gap:9px;font-size:12px}dl{font-size:14px}dl div{padding:5px 0}}
+</style>
+<header><a href="/" target="_top">← EcoDroneMap</a><small>Симулятор · вид сверху</small></header>
+<h1>Обследование участка</h1>
+<main><div><canvas id="grid" width="1040" height="800" aria-label="Схема маршрута"></canvas>
+<div class="keys"><span style="--c:#086550">Маршрут</span><span style="--c:#233936">Преграда</span><span style="--c:#ced8d3">Неизвестно</span><span style="--c:#d87930">Старт</span></div>
+<label><input id="reveal" type="checkbox"> Показать скрытые преграды</label></div>
+<aside><select id="layout" aria-label="Участок"><option>Двор с проходами</option><option>Лабиринт</option><option>Открытый участок</option><option>Узкий коридор</option></select>
+<div class="row"><button id="go">Начать</button><button id="reset">Сначала</button></div>
+<button id="back">Вернуться на старт</button>
+<div class="row"><label for="speed">Скорость</label><select style="width:auto;margin:0" id="speed"><option value="450">1×</option><option value="112" selected>4×</option><option value="28">16×</option></select></div>
+<h2 role="status" id="state"></h2>
+<dl><div><dt>Пройдено клеток</dt><dd id="count"></dd></div><div><dt>Повороты</dt><dd id="turn"></dd></div><div><dt>Изменения пути</dt><dd id="changes"></dd></div></dl>
+<p>Коснитесь клетки, чтобы добавить преграду. Дрон увидит её только перед собой. Для возврата он использует проверенные проходы.</p>
+<small>Модель проверяет одну клетку перед шагом. Положение известно точно. Высота, инерция и ошибки камеры здесь не моделируются.</small>
+</aside></main>
+<script src="planner.js"></script><script>
+const $=id=>document.getElementById(id),canvas=$('grid'),ctx=canvas.getContext('2d'),w=13,h=10,k=80,home=6+5*w;
+let s,walls,timer;
+function reset(){
+ clearInterval(timer);timer=null;s=new Survey(w,h,home);walls=new Set();
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const wall=[(x===3&&y<7&&y!==2)||(x===9&&y>2&&y!==6)||(y===2&&x>5&&x<9)||(y===8&&x>4&&x<8),
+ x%3===2&&y!==(x%2?1:8),false,y!==5][ $('layout').selectedIndex ];
+ if(wall)walls.add(y*w+x)
+ }
+ draw()
+}
+function draw(){
+ const center=p=>[p%w*k+40,Math.floor(p/w)*k+40];
+ ctx.fillStyle='#f5f6f1';ctx.fillRect(0,0,1040,800);
+ for(let i=0;i<w*h;i++){
+ const [x,y]=center(i);
+ ctx.fillStyle=!s.known.has(i)?'#ced8d3':!s.known.get(i)?'#233936':s.visited.has(i)?'#b4e1cd':'#fff';
+ ctx.fillRect(x-39,y-39,78,78);
+ if($('reveal').checked&&walls.has(i)&&s.known.get(i)!==false){ctx.fillStyle='#7d928a';ctx.fillRect(x-29,y-29,58,58)}
+ }
+ ctx.lineWidth=7;ctx.lineJoin='round';ctx.strokeStyle='#086550';ctx.beginPath();
+ for(const p of s.track)ctx.lineTo(...center(p));ctx.stroke();
+ ctx.strokeStyle='#d87930';ctx.beginPath();ctx.arc(...center(home),33,0,7);ctx.stroke();
+ ctx.save();ctx.translate(...center(s.at));ctx.rotate(s.dir*Math.PI/2);ctx.fillStyle='#073e34';ctx.beginPath();ctx.moveTo(0,-29);ctx.lineTo(22,21);ctx.lineTo(0,12);ctx.lineTo(-22,21);ctx.closePath();ctx.fill();ctx.restore();
+ $('state').textContent=({survey:timer?'Осмотр участка':s.steps?'Пауза':'Готов к осмотру',return:timer?'Возврат':'Возврат на паузе',done:'На старте',blocked:'Нет проверенного пути',lost:'Нет данных'})[s.mode];
+ $('count').textContent=s.visited.size;$('turn').textContent=s.turns;$('changes').textContent=s.changes;
+ $('go').textContent=timer?'Пауза':s.steps?'Продолжить':'Начать';
+ $('go').disabled=['done','lost','blocked'].includes(s.mode);$('back').disabled=s.mode!=='survey'||s.at===home;
+}
+function play(){
+ clearInterval(timer);timer=setInterval(()=>{
+ s.tick(p=>!walls.has(p));
+ if(['done','lost','blocked'].includes(s.mode)){clearInterval(timer);timer=null}
+ draw()
+ },Number($('speed').value));draw()
+}
+$('go').onclick=()=>{if(timer){clearInterval(timer);timer=null;draw()}else play()};
+$('back').onclick=()=>{s.mode='return';play()};
+$('speed').onchange=()=>{if(timer)play()};
+$('reset').onclick=$('layout').onchange=reset;$('reveal').onchange=draw;
+canvas.onclick=e=>{
+ const b=canvas.getBoundingClientRect(),p=Math.floor((e.clientX-b.left)*w/b.width)+w*Math.floor((e.clientY-b.top)*h/b.height);
+ if(p===s.at||p===home||walls.has(p)||['done','blocked'].includes(s.mode))return;
+ walls.add(p);$('reveal').checked=true;draw()
+};reset()
+</script></html>

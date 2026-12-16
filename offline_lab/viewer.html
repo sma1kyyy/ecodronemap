@@ -1,0 +1,198 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EcoDroneMap · Разбор полёта</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1260px;padding:3vw;background:#f3f5ef;color:#173b33;font:16px/1.45 system-ui}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header{font-weight:700}small,p{color:#48645f}h1{font-size:clamp(23px,3vw,40px);letter-spacing:-.04em;margin:28px 0 16px}main{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}canvas{width:100%;display:block;border-radius:16px;background:#102925}#cloud{touch-action:none;cursor:grab}select,button{padding:10px 14px;min-height:44px;background:white;border:0;border-radius:10px;color:inherit;font:inherit;max-width:100%}button{cursor:pointer}#play{background:#086451;color:white;min-width:110px}input{flex:1;min-width:90px;accent-color:#086451}footer{margin-top:20px}#time{font-variant-numeric:tabular-nums}p{font-size:14px}label{cursor:pointer}#stats{margin:0 0 18px;font-size:16px}summary{cursor:pointer}article{min-width:0}@media(max-width:730px){main{grid-template-columns:1fr}#cloud{max-height:37vh}header small{display:none}footer{gap:6px;margin:10px 0}p{margin:6px 0}}
+
+#map{display:block;width:100%;cursor:crosshair;aspect-ratio:1;max-width:min(56vh,100%);margin:auto}#panel[hidden],#space[hidden]{display:none}
+#bar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}#bar button{font-size:14px}button.active{background:#086451;color:white}
+#panel p{font-size:15px}#tools{margin:8px 0;display:flex;gap:6px;flex-wrap:wrap}#tools button{font-size:14px}
+#strip{display:flex;gap:6px;margin-top:8px}#strip button{padding:3px;flex:1;min-width:0;font-size:13px}#strip canvas{border-radius:8px}
+</style>
+<header>EcoDroneMap <small>Архив · без подключения к борту</small><select id="models" aria-label="Фрагмент"></select></header>
+<h1>Проверка находок</h1><p id="stats"></p>
+<div class="row" id="switch"><button id="mode">Показать 3D</button><strong id="summary"></strong><button id="report">Журнал JSON</button><button id="export">Скачать проверенные · CSV</button></div><br>
+<main><article><div id="panel"><canvas id="map" width="1000" height="1000"></canvas><p>Белая точка — центр кадра. Затемнённая область исключена из экспорта.</p><button id="zoneBtn">Изменить границу</button>
+<span id="zoneTools" hidden><button id="undo">Назад</button> <button id="apply">Применить</button> <button id="all">Вся карта</button></span><p id="persist">Решения хранятся в этом браузере</p></div><div id="space"><canvas id="cloud" width="960" height="650"></canvas><p>Бирюзовая линия — путь камеры. Оранжевая точка — выбранный кадр. Потяните для вращения.</p>
+<div class="row"><label><input type="checkbox" id="highlight"> Точки кадра</label><button id="reset">Сбросить вид</button></div></div></article>
+<article><div id="bar"></div><canvas id="image" width="960" height="650"></canvas><div id="strip"></div><div id="compare4" hidden><label><input id="extra4" type="checkbox" checked> Повторный поиск · синие рамки</label> <button id="next4">Следующий пример</button></div><p id="info"></p><div id="tools"></div><p id="paired"></p><button id="other" hidden>Сверить с подвесом</button><label><input type="checkbox" id="review"> Показать сомнительные находки</label></article></main>
+<footer><button id="play">Смотреть</button><input id="seek" type="range" min="0" value="0" aria-label="Кадр"><strong id="time"></strong></footer>
+<p>Карта — проекция на плоскость пола. Высокие предметы и края могут быть смещены. Масштаб неизвестен. Каждый фрагмент имеет собственную систему координат. Пропущенные положения камеры не соединены. Рамки на фото — прогнозы модели, один предмет может встречаться несколько раз.</p>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id), cloud=$('cloud'),g=cloud.getContext('2d'), ctx=$('image').getContext('2d');
+const floor=/*FLOOR*/,base=new Image(),map=$('map'),mc=map.getContext('2d'),decisions={};
+const stateKey='eco-review-'+floor.id;
+let zone=floor.zone||[],types={},pending=null;
+const equipment=j=>['drone','equipment'].includes(types[j]);
+const nearDrone=v=>v.quad_frames?.length>=3;
+function inside(v){
+ if(zone.length<3)return true;
+ const x=v.x/floor.w,y=v.y/floor.h;
+ let yes=false;
+ for(let a=0,b=zone.length-1;a<zone.length;b=a++){
+  const [u,p]=zone[a],[w,q]=zone[b];
+  if((p>y)!==(q>y)&&x<(w-u)*(y-p)/(q-p)+u)yes=!yes;
+ }
+ return yes
+}
+function eligible(v,j){return inside(v)&&!equipment(j)&&decisions[j]===1}
+function save(){
+ try{localStorage.setItem(stateKey,JSON.stringify({zone,types,decisions}));$('persist').textContent='Сохранено в этом браузере'}
+ catch{$('persist').textContent='Хранение недоступно. Скачайте решения до закрытия страницы.'}
+}
+try{
+ const s=JSON.parse(localStorage.getItem(stateKey));
+ if(s&&Array.isArray(s.zone)){zone=s.zone;types=s.types;Object.assign(decisions,s.decisions)}
+}catch{}
+function drawZone(){
+ const poly=pending||zone;
+ if(poly.length){
+  mc.beginPath();poly.forEach(([x,y],j)=>j?mc.lineTo(x*1000,y*1000):mc.moveTo(x*1000,y*1000));
+  if(!pending||poly.length>2)mc.closePath();
+  mc.lineWidth=4;mc.strokeStyle='#9ff8d8';mc.setLineDash([12,9]);mc.stroke();mc.setLineDash([]);
+  if(!pending){mc.rect(0,0,1000,1000);mc.fillStyle='#061c21aa';mc.fill('evenodd')}
+  else for(const [x,y] of poly){mc.fillStyle='#99ffd2';mc.fillRect(x*1000-8,y*1000-8,16,16)}
+ }
+ $('zoneTools').hidden=pending===null;
+ $('zoneBtn').textContent=pending?'Отмена':'Изменить границу';
+ $('apply').disabled=!pending||pending.length<3;
+ $('export').disabled=!!pending||!floor.groups.some(eligible);
+ $('summary').textContent=pending?'Отметьте углы по порядку. Выбрано '+pending.length:
+ 'В зоне '+floor.groups.filter(inside).length+' из '+floor.groups.length+' · в экспорт '+floor.groups.filter(eligible).length;
+}
+$('zoneBtn').onclick=()=>{stop();pending=pending?null:[];paintMap()};
+$('undo').onclick=()=>{pending.pop();paintMap()};
+$('all').onclick=()=>{zone=[];pending=null;save();paintMap()};
+$('apply').onclick=()=>{
+ const area=pending.reduce((s,[x,y],k)=>{const [u,v]=pending[(k+1)%pending.length];return s+x*v-y*u},0);
+ if(Math.abs(area)<.0001){$('summary').textContent='Выберите область большей площади';return}
+ zone=pending;pending=null;save();paintMap()
+};
+$('report').onclick=()=>{
+ const a=document.createElement('a');
+ const review=floor.groups.map((v,j)=>({id:j+1,source:v.label,category:types[j]||v.label,in_zone:inside(v),decision:decisions[j]??null,exported:eligible(v,j),x:v.x,y:v.y}));
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({id:floor.id,zone,review},null,2)],{type:'application/json'}));a.download='review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+
+let other=false;const pairedFrames=new Map(data.filter(q=>q.key==="main").flatMap(q=>q.frames.map(f=>[f.n,f])));let mapMode=true,selected=-1;
+base.onload=()=>{if(m)paintMap()};
+if(floor.jpg)base.src='data:image/jpeg;base64,'+floor.jpg;
+function pick(j){
+ stop();other=false;selected=j;const f=floor.groups[j];i=m.frames.findIndex(q=>q.n===f.frames[0]);show()
+}
+function paintMap(){
+ const active=m.name===floor.name;
+ $('switch').hidden=!active;$('switch').style.display=active?'flex':'none';
+ $('panel').hidden=!active||!mapMode;$('space').hidden=active&&mapMode;
+ $('mode').textContent=mapMode?'Показать 3D':'Показать карту';
+ $('strip').replaceChildren();$('bar').replaceChildren();$('tools').replaceChildren();$('paired').textContent='';
+ $('other').hidden=true;if(!active){other=false;return}
+ const frame=m.frames[i],link=floor.links?.[frame.n];
+ $('other').hidden=!link||!pairedFrames.has(frame.n);if($('other').hidden)other=false;$('other').textContent=other?'К нижней камере':'Сверить с подвесом';if(link)$('paired').textContent='Кадр подвеса с тем же номером привязан к облаку по '+link[0]+' совпадениям. Медианная ошибка '+link[1].toFixed(1)+' пикс.';
+ if(base.naturalWidth)mc.drawImage(base,0,0,1000,1000);
+ drawZone();
+ function dot(x,y,c,text){
+  x*=1000/floor.w;y*=1000/floor.h;mc.beginPath();mc.arc(x,y,text?25:10,0,Math.PI*2);mc.fillStyle=c;mc.fill();mc.strokeStyle='white';mc.lineWidth=3;mc.stroke();mc.fillStyle='white';mc.font='bold 27px system-ui';mc.textAlign='center';mc.fillText(text,x,y+9)
+ }
+ const trace=floor.trace.find(v=>v[0]===frame.n);
+ if(trace)dot(trace[1],trace[2],'white','');
+ const button=(el,txt,fn,on=false)=>{const b=document.createElement('button');b.textContent=txt;b.onclick=fn;if(on)b.className='active';$(el).append(b)};
+ floor.groups.forEach((v,j)=>{
+ const c=!inside(v)||equipment(j)?'#525c5f':decisions[j]===1?'#05724f':decisions[j]===0?'#687570':'#914425';
+ dot(v.x,v.y,selected===j?'#115eb8':c,String(j+1));
+ button('bar',String(j+1)+(!inside(v)?' ↗':equipment(j)?' ×':decisions[j]===1?' ✓':decisions[j]===0?' ×':''),()=>pick(j),selected===j)
+ });
+ if(selected<0){$('tools').textContent='Выберите номер, чтобы сверить находку с записью.';return}
+ const v=floor.groups[selected];const title=document.createElement('strong');title.style.width='100%';
+ title.textContent='№ '+(selected+1)+' · '+(labels[v.label]||v.label)+'? · '+v.frames.length+' наблюд.';$('tools').append(title);
+ const sorted=v.frames.slice().sort((x,y)=>x-y);
+ for(const n of [sorted[0],sorted[Math.floor(sorted.length/2)],sorted.at(-1)]){
+  const pos=m.frames.findIndex(q=>q.n===n),source=m.frames[pos];
+  const [x,y,r,t]=v.regions[n],tile=document.createElement('canvas'),pic=new Image();
+  tile.width=200;tile.height=124;
+  const btn=document.createElement('button');btn.append(tile,source.t.toFixed(1)+' с');
+  if(n===frame.n&&!other)btn.className='active';
+  btn.onclick=()=>{stop();other=false;i=pos;show()};$('strip').append(btn);
+  pic.onload=()=>{
+   const w=pic.width,h=pic.height,scale=Math.max(68,(r-x)*w*1.7,(t-y)*h*2.7);
+   const cx=(x+r)*w/2,cy=(y+t)*h/2;
+   tile.getContext('2d').drawImage(pic,cx-scale/2,cy-scale*.31,scale,scale*.62,0,0,200,124)
+  };
+  pic.src='data:image/jpeg;base64,'+source.img
+ }
+ const j=selected,sel=document.createElement('select');sel.id='category';sel.setAttribute('aria-label','Категория');
+ for(const [k,l] of Object.entries(labels))sel.add(new Option(l,k));
+ sel.value=types[j]||v.label;sel.onchange=()=>{types[j]=sel.value;decisions[j]=equipment(j)?0:null;save();paintMap()};
+ $('tools').append(sel);
+ if(!inside(v)||equipment(j)||nearDrone(v)){
+ const note=document.createElement('strong');note.style.width='100%';
+ note.textContent=!inside(v)?'За пределами участка':equipment(j)?'Оборудование исключено':'Рядом обнаружен дрон. Проверьте снимок.';
+ $('tools').append(note)
+ }
+ button('tools','Другой кадр',()=>{stop();other=false;const ids=v.frames.slice().sort((x,y)=>x-y);i=m.frames.findIndex(q=>q.n===(ids.find(n=>n>frame.n)??ids[0]));show()});
+ for(const [name,value] of [['Подтвердить',1],['Отклонить',0]])button('tools',name,()=>{decisions[j]=value;save();paintMap()},decisions[j]===value);
+ $('tools').querySelectorAll('button')[1].disabled=!inside(v)||equipment(j);
+ button('tools','Сбросить',()=>{delete types[j];delete decisions[j];save();paintMap()})
+}
+map.onclick=e=>{const box=map.getBoundingClientRect();const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;if(pending){pending.push([x,y]);paintMap();return}let best=.06,k=-1;floor.groups.forEach((v,j)=>{const d=Math.hypot(x-v.x/floor.w,y-v.y/floor.h);if(d<best){best=d;k=j}});if(k>=0)pick(k)};
+$('mode').onclick=()=>{mapMode=!mapMode;paintMap();draw()};
+$('export').onclick=()=>{
+ const rows=['id,class,x_px,y_px,frame,observations'];
+ floor.groups.forEach((v,j)=>{if(eligible(v,j))rows.push([j+1,types[j]||v.label,v.x,v.y,v.frames[0],v.frames.length].join(','))});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='confirmed.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+let m,i,center,scale,a,b,z,clock,drag,token=0;
+const labels={can:'Банка',wrapper:'Обёртка',bottle:'Бутылка',paper:'Бумага',other:'Прочее',drone:'Дрон',equipment:'Оборудование'};
+data.forEach((v,k)=>$('models').add(new Option((v.key==='opt'?'Нижняя':'Подвес')+' · '+v.frames[0].t+'–'+v.frames.at(-1).t+' с',k)));
+function reset(){a=0;b=-.38;z=1;draw()}
+function load(){
+ stop();other=false;selected=-1;m=data[+$('models').value];i=0;
+ const coords=m.points.concat(m.frames.map(x=>x.pos));
+ center=[0,1,2].map(k=>coords.map(p=>p[k]).sort((a,b)=>a-b)[Math.floor(coords.length/2)]);
+ const dist=p=>Math.hypot(...center.map((c,k)=>p[k]-c));
+ scale=290/Math.max(.0001,...m.frames.map(f=>dist(f.pos)),...coords.map(dist).sort((a,b)=>a-b).slice(0,Math.ceil(coords.length*.975)));
+ $('seek').max=m.frames.length-1;
+ $('stats').textContent=m.frames.length+' кадров · '+m.points.length+' точек после фильтрации · средняя ошибка проекции '+m.error+' пикс.';
+ reset();if(m.name===floor.name&&floor.groups.length)pick(0);else show()
+}
+function draw(){
+ const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+ function xy(p){const [x,y,d]=center.map((c,k)=>(p[k]-c)*scale*z);return [480+x*ca+d*sa,325+y*cb+(x*sa-d*ca)*sb]}
+ g.fillStyle='#102925';g.fillRect(0,0,960,650);
+ const seen=new Set(m.frames[i].seen);
+ m.points.forEach((p,k)=>{let [x,y]=xy(p);g.fillStyle=$('highlight').checked&&seen.has(k)?'#ffdc74':'rgb('+p.slice(3).join(',')+')';g.fillRect(x,y,4,4)});
+ g.lineWidth=4;g.beginPath();g.strokeStyle='#4ce7c9';m.frames.forEach((f,j)=>{if(!j||f.n-m.frames[j-1].n!==m.step)g.moveTo(...xy(f.pos));else g.lineTo(...xy(f.pos))});g.stroke();
+ g.beginPath();g.fillStyle='#ff913b';g.arc(...xy(m.frames[i].pos),10,0,7);g.fill();g.strokeStyle='white';g.stroke()
+}
+const enhanced=f=>f.boxes.some(x=>x[0]==='extra');
+$('extra4').onchange=show;
+$('next4').onclick=()=>{
+ stop();other=false;
+ for(let k=1;k<=m.frames.length;k++){
+  const n=(i+k)%m.frames.length;
+  if(enhanced(m.frames[n])){i=n;show();break}
+ }
+};
+function show(){
+ let f=m.frames[i];const id=++token;if(selected>=0&&!floor.groups[selected].frames.includes(f.n))selected=-1;paintMap();draw();if(other)f=pairedFrames.get(f.n);$('seek').value=i;$('time').textContent=f.t.toFixed(1)+' с · '+(i+1)+' / '+m.frames.length;
+ $('compare4').hidden=other||!m.frames.some(enhanced);
+ $('info').textContent=(other?'Подвес · ':'')+'Кадр '+f.n+' · '+f.seen.length+' точек · находок '+f.boxes.filter(x=>x[0]==='accepted'||(x[0]==='extra'&&$('extra4').checked)).length;
+ const pic=new Image();pic.onload=()=>{
+ if(id!==token)return;
+ const w=960,h=pic.height*w/pic.width,y0=(650-h)/2;
+ ctx.fillStyle='#102925';ctx.fillRect(0,0,960,650);ctx.drawImage(pic,0,y0,w,h);ctx.font='bold 22px system-ui';ctx.lineWidth=3;
+ for(const [kind,c,score,x,y,r,t] of f.boxes){
+ if(kind==='review'&&!$('review').checked||kind==='extra'&&!$('extra4').checked)continue;
+ ctx.fillStyle=ctx.strokeStyle=kind==='review'?'#ffcd61':kind==='extra'?'#78c7ff':'#53f5c2';ctx.strokeRect(x*w,y0+y*h,(r-x)*w,(t-y)*h);
+ const txt=(labels[c]||c)+' '+score+'%',len=ctx.measureText(txt).width+14,l=Math.min(x*w,w-len),top=Math.max(0,y0+y*h-32);
+ ctx.fillRect(l,top,len,32);ctx.fillStyle='#102925';ctx.fillText(txt,l+7,top+24)
+ }};pic.src='data:image/jpeg;base64,'+f.img
+}
+$('other').onclick=()=>{stop();other=!other;show()};
+function stop(){clearTimeout(clock);clock=null;$('play').textContent='Смотреть'}
+function step(){show();if(i===m.frames.length-1)return stop();clock=setTimeout(()=>{i++;step()},1000*(m.frames[i+1].t-m.frames[i].t))}
+$('play').onclick=()=>{if(clock)return stop();other=false;if(i===m.frames.length-1)i=0;$('play').textContent='Пауза';step()};
+$('seek').oninput=e=>{stop();other=false;i=+e.target.value;show()};$('models').onchange=load;$('highlight').onchange=draw;$('review').onchange=show;$('reset').onclick=reset;
+cloud.onpointerdown=e=>{drag=[e.clientX,e.clientY];cloud.setPointerCapture(e.pointerId)};
+cloud.onpointermove=e=>{if(drag){a+=(e.clientX-drag[0])*.009;b+=(e.clientY-drag[1])*.009;drag=[e.clientX,e.clientY];draw()}};
+cloud.onlostpointercapture=()=>drag=null;cloud.onwheel=e=>{e.preventDefault();z=Math.min(8,Math.max(.2,z*Math.exp(-e.deltaY*.002)));draw()};load()
+</script></html>
